@@ -1529,8 +1529,14 @@ namespace MSearch
             }
         }
 
+        private static bool _signaturesRestored;
+
         internal static List<byte[]> RestoreSignatures(List<byte[]> signatures)
         {
+            if (_signaturesRestored || signatures == null)
+                return signatures;
+            _signaturesRestored = true;
+
             foreach (var sig in signatures)
             {
                 for (int i = 0; i < sig.Length; i++)
@@ -2975,8 +2981,12 @@ namespace MSearch
     {
         internal static bool IsWinPEEnv()
         {
+            // AppContext.BaseDirectory работает и в single-file сборке (Assembly.Location там пуст).
+            string processPath = Environment.ProcessPath ?? "";
+            if (string.IsNullOrEmpty(processPath))
+                processPath = AppContext.BaseDirectory ?? "";
             return
-                Path.GetPathRoot(Assembly.GetExecutingAssembly().Location).StartsWith("X:") &&
+                Path.GetPathRoot(processPath).StartsWith("X:", StringComparison.OrdinalIgnoreCase) &&
                 ProcessManager.GetCurrentProcessOwner().IsSystem &&
                 Convert.ToInt64(Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")?.GetValue("InstallDate") ?? -1) == 0;
         }

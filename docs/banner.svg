@@ -38,7 +38,7 @@
   </g>
 
   <text x="176" y="110" font-family="Segoe UI, Arial, sans-serif" font-size="54" font-weight="700" fill="url(#ink)">MinerSearch</text>
-  <text x="176" y="152" font-family="Segoe UI, Arial, sans-serif" font-size="22" fill="#A3ABCF">Поиск скрытых майнеров · интерфейс Aurora</text>
+  <text x="176" y="152" font-family="Segoe UI, Arial, sans-serif" font-size="22" fill="#A3ABCF">Поиск скрытых майнеров · реальное ядро · интерфейс Aurora</text>
 
   <!-- chips -->
   <g font-family="Consolas, monospace" font-size="15" font-weight="700" text-anchor="middle">
@@ -50,6 +50,8 @@
     <text x="524" y="204" fill="#45E6A8">Windows x64</text>
     <rect x="608" y="182" width="120" height="34" rx="17" fill="#FFC46B" fill-opacity="0.14" stroke="#FFC46B" stroke-opacity="0.55"/>
     <text x="668" y="204" fill="#FFD28F">v1.5.0.0</text>
+    <rect x="742" y="182" width="236" height="34" rx="17" fill="#7B8CFF" fill-opacity="0.14" stroke="#7B8CFF" stroke-opacity="0.55"/>
+    <text x="860" y="204" fill="#AEB8FF">12 сканеров · реальное ядро</text>
   </g>
 
   <!-- progress line -->

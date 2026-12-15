@@ -41,6 +41,7 @@ namespace MSearch.Core
         public bool PauseBeforeCleanup { get; set; }
         public bool RemoveEmptyTasks { get; set; }
         public bool Verbose { get; set; }
+        public bool AutoAcceptUnknown { get; set; }
 
         public ScanRequest()
         {
@@ -119,6 +120,7 @@ namespace MSearch.Core
             options.nosignaturescan = !ScanSignatures;
             options.pause = PauseBeforeCleanup;
             options.verbose = Verbose;
+            options.no_review_interact = AutoAcceptUnknown;
         }
     }
 }

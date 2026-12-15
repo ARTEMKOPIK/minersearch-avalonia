@@ -45,6 +45,7 @@ public sealed class EngineCountersEventArgs : EventArgs
 public sealed class EngineCompletedEventArgs : EventArgs
 {
     public bool Stopped { get; init; }
+    public string Error { get; init; } = "";
     public IReadOnlyList<EngineResult> Results { get; init; } = Array.Empty<EngineResult>();
 }
 

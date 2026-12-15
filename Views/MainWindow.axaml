@@ -3,7 +3,7 @@
         xmlns:views="using:MinerSearch.Avalonia.Views"
         x:Class="MinerSearch.Avalonia.Views.MainWindow"
         Width="1440" Height="900" MinWidth="1040" MinHeight="700"
-        Title="MinerSearch" Background="{DynamicResource BgBrush}"
+        Title="MinerSearch" Icon="avares://MinerSearch/MinerSearch.ico" Background="{DynamicResource BgBrush}"
         KeyDown="OnWindowKeyDown">
   <Grid>
     <Border Background="{DynamicResource BgGradientBrush}" />

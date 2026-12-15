@@ -407,8 +407,7 @@ namespace MSearch.Core
                 // Avalonia-адаптер сам управляет настройкой «Автоматически принимать решения»
                 // и не хранит её в реестре (работает одинаково на Windows и в тестовой среде).
                 bool accepted = _interaction.ConfirmAutoAcceptUnknown();
-                if (accepted)
-                    _options.no_review_interact = true;
+                _options.no_review_interact = accepted;
 
                 if (!_options.no_review_interact)
                 {
@@ -538,7 +537,7 @@ namespace MSearch.Core
 
             if (suspendedProcesses != null)
             {
-                bool autoAccept = _options.no_review_interact || IsAutoAcceptUnknownEnabled();
+                bool autoAccept = _options.no_review_interact;
 
                 foreach (ThreatDecision decision in suspendedProcesses)
                 {

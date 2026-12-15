@@ -1,6 +1,12 @@
 bin/
 obj/
 *.user
+*.suo
+*.pdb
+*.log
 .vs/
 .idea/
 .DS_Store
+dist/
+release-notes.md
+_MinerSearchLogs/

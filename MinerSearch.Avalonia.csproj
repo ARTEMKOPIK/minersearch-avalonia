@@ -13,7 +13,7 @@
     <Company>BlendLog</Company>
     <Description>MinerSearch — инструмент поиска скрытых майнеров для Windows (Avalonia UI)</Description>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
-    <ApplicationIcon />
+    <ApplicationIcon>MinerSearch.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>false</InvariantGlobalization>
     <DebugType>embedded</DebugType>
@@ -24,6 +24,9 @@
     <None Remove="MinerSearch.Core/**" />
     <Content Remove="MinerSearch.Core/**" />
     <AvaloniaXaml Remove="MinerSearch.Core/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="MinerSearch.ico" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="MinerSearch.Core\MinerSearch.Core.csproj" />

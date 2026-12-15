@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Версия для релиза (например v1.5.0). Необязательно"
+        description: "Версия для релиза (например v1.5.0 или 1.5.0.0). Необязательно"
         required: false
         type: string
 
@@ -23,8 +23,6 @@ jobs:
     outputs:
       version: ${{ steps.ver.outputs.version }}
       tag: ${{ steps.ver.outputs.tag }}
-      notes: ${{ steps.ver.outputs.notes }}
-      new_release: ${{ steps.ver.outputs.new_release }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,33 +34,38 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Версия берётся из csproj (1.5.0.0) → тег v1.5.0
-          RAW=$(grep -oP '(?<=<Version>)[^<]+' MinerSearch.Avalonia.csproj | head -1)
+          RAW_CSProj=$(grep -oP '(?<=<Version>)[^<]+' MinerSearch.Avalonia.csproj | head -1)
           if [ -n "${{ inputs.tag }}" ]; then
-            BASE="${{ inputs.tag }}"
+            RAW="${{ inputs.tag }}"
           elif [ -f version.txt ]; then
-            BASE=$(tr -d '[:space:]' < version.txt)
+            RAW=$(tr -d '[:space:]' < version.txt)
           else
-            BASE="v$(echo "$RAW" | sed -E 's/(\.[0-9]+)\.0$/\1/; s/(\.[0-9]+)\.0$/\1/')"
+            RAW="$RAW_CSProj"
           fi
-          BASE="${BASE#v}"
-          BASE="${BASE#V}"
+          RAW="${RAW#v}"
+          RAW="${RAW#V}"
 
-          # Уже существует такой тег? Тогда патч-инкремент: 1.5.0 → 1.5.1 → 1.5.2 ...
-          if git rev-parse -q --verify "refs/tags/v${BASE}" >/dev/null 2>&1; then
-            IFS='.' read -r major minor patch <<< "$BASE"
-            patch=$((patch + 1))
-            VERSION="${major}.${minor}.${patch}"
-          else
-            VERSION="$BASE"
+          # Приводим к трём компонентам major.minor.patch (1.5.0.0 → 1.5.0).
+          IFS='.' read -ra PARTS <<< "$RAW"
+          while [ "${#PARTS[@]}" -lt 3 ]; do PARTS+=("0"); done
+          if [ "${#PARTS[@]}" -ge 4 ] && [ "${PARTS[3]}" = "0" ]; then
+            PARTS=("${PARTS[0]}" "${PARTS[1]}" "${PARTS[2]}")
+          fi
+          MAJOR="${PARTS[0]}"
+          MINOR="${PARTS[1]}"
+          PATCH="${PARTS[2]}"
+          VERSION="${MAJOR}.${MINOR}.${PATCH}"
+
+          # Если такой тег уже есть — инкрементируем patch: 1.5.0 → 1.5.1 → ...
+          if git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null 2>&1; then
+            PATCH=$((PATCH + 1))
+            VERSION="${MAJOR}.${MINOR}.${PATCH}"
           fi
           TAG="v${VERSION}"
 
           echo "VERSION=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "TAG=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "NEW_RELEASE=true" >> "$GITHUB_OUTPUT"
 
-          # Описание: изменения с прошлого тега
           PREV=$(git tag --sort=-v:refname | head -1 || true)
           {
             echo "## MinerSearch ${TAG}"
@@ -77,10 +80,12 @@ jobs:
             fi
             echo "### Установка"
             echo
-            echo "1. Скачайте \`MinerSearch.exe\` из раздела **Assets**."
+            echo "1. Скачайте \`MinerSearch.exe\` из раздела **Assets** (Windows x64)."
             echo "2. Запустите — установка и .NET не требуются."
+            echo "3. Примите запрос прав администратора (UAC): без него сканирование системы недоступно."
             echo
             echo "> exe не подписан: при первом запуске Windows SmartScreen может показать предупреждение."
+            echo "> Программа выполняет реальную проверку и лечение — запускайте на тестовой машине или ВМ со снимком."
           } > release-notes.md
 
       - name: Загрузить описание релиза
@@ -93,12 +98,11 @@ jobs:
     needs: version
     runs-on: windows-latest
     strategy:
+      fail-fast: false
       matrix:
         runtime: [win-x64, win-arm64]
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Установить .NET SDK
         uses: actions/setup-dotnet@v4
@@ -111,22 +115,21 @@ jobs:
           $version = "${{ needs.version.outputs.version }}"
           $runtime = "${{ matrix.runtime }}"
 
-          dotnet publish -c Release -r $runtime --self-contained true `
+          dotnet publish MinerSearch.Avalonia.csproj -c Release -r $runtime --self-contained true `
             -p:PublishSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:EnableCompressionInSingleFile=false `
             -p:Version=$version `
-            -p:AssemblyVersion=$version `
-            -p:FileVersion=$version `
+            -p:AssemblyVersion=$version.0 `
+            -p:FileVersion=$version.0 `
             -p:InformationalVersion=$version `
             -p:DebugType=none `
             -p:ContinuousIntegrationBuild=true `
             -p:NuGetAudit=false
 
-      - name: Подготовить артефакты
+      - name: Подготовить артефакт
         shell: pwsh
         run: |
-          $version = "${{ needs.version.outputs.version }}"
           $runtime = "${{ matrix.runtime }}"
           $publish = "bin/Release/net9.0/$runtime/publish"
           $exe = Join-Path $publish "MinerSearch.exe"
@@ -135,20 +138,12 @@ jobs:
           $out = "dist/$runtime"
           New-Item -ItemType Directory -Force -Path $out | Out-Null
           Copy-Item $exe "$out/MinerSearch-$runtime.exe"
-          Copy-Item $exe "$out/MinerSearch.exe"
-
-          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
-          $size = [math]::Round((Get-Item $exe).Length / 1MB, 1)
-          "MinerSearch $version ($runtime) — SHA-256: $hash — размер: $size МБ" |
-            Out-File -Encoding utf8 "$out/SHA256SUMS.txt"
-          "  $hash  MinerSearch-$runtime.exe" | Out-File -Append -Encoding utf8 "$out/SHA256SUMS.txt"
-          $hash | Out-File -Encoding ascii "$out/hash.txt"
 
       - name: Загрузить артефакт
         uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.runtime }}
-          path: dist/${{ matrix.runtime }}/*
+          path: dist/${{ matrix.runtime }}/MinerSearch-${{ matrix.runtime }}.exe
           if-no-files-found: error
 
   release:
@@ -170,15 +165,8 @@ jobs:
         run: |
           set -euo pipefail
           ls -la dist
-          # Оставляем по одному exe на архитектуру + общий список хешей
-          for f in dist/*; do
-            case "$(basename "$f")" in
-              MinerSearch-win-*.exe|SHA256SUMS.txt|hash.txt) ;;
-              *) rm -f "$f" ;;
-            esac
-          done
-          rm -f dist/hash.txt
-          # Объединяем хеши
+          cp dist/MinerSearch-win-x64.exe dist/MinerSearch.exe
+
           : > SHA256SUMS.txt
           for arch in win-x64 win-arm64; do
             f="dist/MinerSearch-${arch}.exe"
@@ -187,8 +175,9 @@ jobs:
               echo "${h}  MinerSearch-${arch}.exe" >> SHA256SUMS.txt
             fi
           done
+          h=$(sha256sum dist/MinerSearch.exe | awk '{print $1}')
+          echo "${h}  MinerSearch.exe" >> SHA256SUMS.txt
           mv SHA256SUMS.txt dist/SHA256SUMS.txt
-          cp dist/MinerSearch-win-x64.exe dist/MinerSearch.exe
           ls -la dist
 
       - name: Опубликовать release

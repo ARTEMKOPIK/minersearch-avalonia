@@ -242,7 +242,9 @@ namespace MSearch
                                 if (encryptedData != null)
                                 {
                                     byte[] decryptedData = DecryptData(encryptedData, Encoding.UTF8.GetBytes(subKeyName.Remove(8)));
-                                    Directory.CreateDirectory(Path.GetDirectoryName(restorePath));
+                                    string restoreDir = Path.GetDirectoryName(restorePath);
+                                    if (!string.IsNullOrEmpty(restoreDir))
+                                        Directory.CreateDirectory(restoreDir);
                                     File.WriteAllBytes(restorePath, decryptedData);
                                     hkcu.DeleteSubKey(subKeyName);
                                     return true;
@@ -271,7 +273,9 @@ namespace MSearch
                                 data.AddRange(part);
                             }
 
-                            Directory.CreateDirectory(Path.GetDirectoryName(restorePath));
+                            string restoreDir = Path.GetDirectoryName(restorePath);
+                            if (!string.IsNullOrEmpty(restoreDir))
+                                Directory.CreateDirectory(restoreDir);
                             File.WriteAllBytes(restorePath, data.ToArray());
                             hklm.DeleteSubKey(subKeyName);
                             return true;

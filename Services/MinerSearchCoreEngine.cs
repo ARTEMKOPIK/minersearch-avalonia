@@ -23,6 +23,7 @@ namespace MinerSearch.Avalonia.Services;
 public sealed class MinerSearchCoreEngine : IEngine
 {
     private readonly object _trackLock = new();
+    private readonly object _stateLock = new();
     private CancellationTokenSource? _cts;
     private volatile bool _isRunning;
     private volatile bool _stopRequested;
@@ -42,7 +43,6 @@ public sealed class MinerSearchCoreEngine : IEngine
     private Dictionary<string, CoreThreatDecision>? _reviewKeyMap;
     private Dictionary<string, string>? _reviewDecisions;
     private readonly ManualResetEventSlim _reviewEvent = new(false);
-    private bool _completedRaised;
     private readonly Dictionary<string, string> _shaCache = new(StringComparer.OrdinalIgnoreCase);
 
     public bool IsRunning => _isRunning;
@@ -66,16 +66,20 @@ public sealed class MinerSearchCoreEngine : IEngine
 
     public Task StartAsync(ScanRequest request, CancellationToken cancellationToken)
     {
-        if (_isRunning) return Task.CompletedTask;
-        _isRunning = true;
-        _stopRequested = false;
-        _completedRaised = false;
-        _request = request;
-        _cts?.Dispose();
-        _cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var token = _cts.Token;
-        InitializeTracking(request);
-        return Task.Run(() => RunCore(request, token));
+        CancellationTokenSource cts;
+        lock (_stateLock)
+        {
+            if (_isRunning) return Task.CompletedTask;
+            _isRunning = true;
+            _stopRequested = false;
+            _request = request;
+            _cts?.Dispose();
+            cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            _cts = cts;
+            InitializeTracking(request);
+        }
+        var token = cts.Token;
+        return Task.Run(() => RunCore(request, cts, token));
     }
 
     public void SubmitReview(IReadOnlyDictionary<string, string> decisions)
@@ -87,16 +91,21 @@ public sealed class MinerSearchCoreEngine : IEngine
     public void Stop()
     {
         _stopRequested = true;
-        try { _cts?.Cancel(); } catch { }
+        CancellationTokenSource? cts;
+        lock (_stateLock) { cts = _cts; }
+        try { cts?.Cancel(); } catch { }
         _reviewEvent.Set();
     }
 
-    private void RunCore(ScanRequest request, CancellationToken token)
+    private void RunCore(ScanRequest request, CancellationTokenSource localCts, CancellationToken token)
     {
+        bool completed = false;
         try
         {
             if (!_environmentPrepared)
             {
+                // RestoreSignatures в ядре идемпотентен, поэтому безопасно повторить
+                // подготовку при следующем скане, если предыдущая попытка не удалась.
                 try
                 {
                     ScanFactory.PrepareEnvironment(LaunchOptions.GetInstance);
@@ -104,7 +113,7 @@ public sealed class MinerSearchCoreEngine : IEngine
                 }
                 catch (Exception ex)
                 {
-                    PostLog("[!] Подготовка окружения: " + ex.Message, "warn");
+                    PostLog("[!] Подготовка окружения: " + ShortError(ex), "warn");
                 }
             }
 
@@ -113,10 +122,16 @@ public sealed class MinerSearchCoreEngine : IEngine
             var interaction = new CoreInteraction(this);
             var workflow = new CoreScanWorkflow(infrastructure, coreRequest, interaction);
 
+            EventHandler<ScanCompletedEventArgs> completedHandler = (s, e) =>
+            {
+                completed = true;
+                OnCoreWorkflowCompleted(s, e);
+            };
+
             workflow.StageChanged += OnStageChanged;
             workflow.ItemProgress += OnItemProgress;
             workflow.CountersChanged += OnCoreCountersChanged;
-            workflow.Completed += OnCoreWorkflowCompleted;
+            workflow.Completed += completedHandler;
             infrastructure.ThreatManager.DecisionDetected += OnDecisionDetected;
             Logger.LogLineWritten += OnLogLineWritten;
 
@@ -131,30 +146,36 @@ public sealed class MinerSearchCoreEngine : IEngine
                 workflow.StageChanged -= OnStageChanged;
                 workflow.ItemProgress -= OnItemProgress;
                 workflow.CountersChanged -= OnCoreCountersChanged;
-                workflow.Completed -= OnCoreWorkflowCompleted;
+                workflow.Completed -= completedHandler;
             }
 
-            if (!_completedRaised)
+            if (!completed)
             {
-                List<EngineResult> empty = new();
-                EmitCompleted(true, empty);
+                EmitCompleted(token.IsCancellationRequested, new List<EngineResult>());
             }
         }
         catch (OperationCanceledException)
         {
-            if (!_completedRaised) EmitCompleted(true, new List<EngineResult>());
+            if (!completed) EmitCompleted(true, new List<EngineResult>());
         }
         catch (Exception ex)
         {
-            PostLog("[x] Ошибка сканирования: " + ex.Message, "danger");
-            if (!_completedRaised) EmitCompleted(_stopRequested, new List<EngineResult>());
+            string error = "Ошибка сканирования: " + ShortError(ex);
+            PostLog("[x] " + error, "danger");
+            if (!completed) EmitCompleted(token.IsCancellationRequested || _stopRequested, new List<EngineResult>(), error);
         }
         finally
         {
-            _isRunning = false;
-            _request = null;
-            _cts?.Dispose();
-            _cts = null;
+            lock (_stateLock)
+            {
+                if (ReferenceEquals(_cts, localCts))
+                {
+                    _isRunning = false;
+                    _request = null;
+                    _cts = null;
+                }
+            }
+            try { localCts.Dispose(); } catch { }
         }
     }
 
@@ -188,6 +209,7 @@ public sealed class MinerSearchCoreEngine : IEngine
             ScanOnly = request.ScanOnly,
             RemoveEmptyTasks = request.RemoveEmptyTasks,
             Verbose = request.VerboseLog,
+            AutoAcceptUnknown = request.AutoAccept,
         };
     }
 
@@ -316,10 +338,12 @@ public sealed class MinerSearchCoreEngine : IEngine
     private void OnDecisionDetected(CoreThreatDecision decision)
     {
         if (decision?.Target == null) return;
+        var handler = ResultDiscovered;
+        if (handler == null) return;
         try
         {
             var mapped = MapResult(decision);
-            PostUi(() => ResultDiscovered?.Invoke(this, mapped));
+            PostUi(() => handler(this, mapped));
         }
         catch { }
     }
@@ -359,14 +383,15 @@ public sealed class MinerSearchCoreEngine : IEngine
                 }
             }
         }
-        catch { }
-        _completedRaised = true;
-        EmitCompleted(e.Result?.Canceled == true || _stopRequested, results);
+        catch (Exception ex)
+        {
+            PostLog("[!] Не удалось преобразовать часть результатов: " + ex.Message, "warn");
+        }
+        EmitCompleted(e.Result?.Canceled == true, results);
     }
 
-    private void EmitCompleted(bool stopped, List<EngineResult> results)
+    private void EmitCompleted(bool stopped, List<EngineResult> results, string error = "")
     {
-        _completedRaised = true;
         if (stopped)
         {
             CompleteActiveStage(EngineStageStatus.Stopped);
@@ -397,7 +422,9 @@ public sealed class MinerSearchCoreEngine : IEngine
             _overall = 100;
         }
 
-        var completed = new EngineCompletedEventArgs { Stopped = stopped, Results = results };
+        // Разрешаем запускать новый скан сразу после получения события Completed в UI.
+        _isRunning = false;
+        var completed = new EngineCompletedEventArgs { Stopped = stopped, Error = error ?? "", Results = results };
         PostUi(() => Completed?.Invoke(this, completed));
     }
 
@@ -668,6 +695,15 @@ public sealed class MinerSearchCoreEngine : IEngine
         return sha;
     }
 
+    private static string ShortError(Exception ex)
+    {
+        string message = (ex.Message ?? "").Split('\n', '\r')[0].Trim();
+        if (message.Length > 240) message = message[..240] + "…";
+        if (ex is DllNotFoundException || ex is System.ComponentModel.Win32Exception || message.Contains("user32.dll") || message.Contains("advapi32.dll"))
+            return "недоступны системные API Windows (" + message + ")";
+        return string.IsNullOrEmpty(message) ? ex.GetType().Name : message;
+    }
+
     private void PostUi(Action action)
     {
         if (Dispatcher.UIThread.CheckAccess()) action();
@@ -720,13 +756,22 @@ public sealed class MinerSearchCoreEngine : IEngine
         error = "";
         try
         {
-            bool ok = item.Kind switch
+            bool ok;
+            if (item.Kind == "Файл")
             {
-                "Задача" => QuarantineManager.RestoreTask(item.Id),
-                "Служба" => QuarantineManager.RestoreService(item.Id),
-                "Реестр" => QuarantineManager.RestoreRegistry(item.Id),
-                _ => QuarantineManager.RestoreFile(item.Id, item.Path),
-            };
+                string targetPath = ResolveFileNameCollision(item.Path, item.Id);
+                ok = QuarantineManager.RestoreFile(item.Id, targetPath);
+            }
+            else
+            {
+                ok = item.Kind switch
+                {
+                    "Задача" => QuarantineManager.RestoreTask(item.Id),
+                    "Служба" => QuarantineManager.RestoreService(item.Id),
+                    "Реестр" => QuarantineManager.RestoreRegistry(item.Id),
+                    _ => QuarantineManager.RestoreFile(item.Id, item.Path),
+                };
+            }
             if (!ok) error = "Не удалось восстановить объект";
             return ok;
         }
@@ -734,6 +779,44 @@ public sealed class MinerSearchCoreEngine : IEngine
         {
             error = ex.Message;
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Не перезаписывает существующий файл с другим содержимым: подбирает свободное имя
+    /// (поведение оригинальной QuarantinePage.ResolveFileNameCollision).
+    /// </summary>
+    private static string ResolveFileNameCollision(string targetPath, string quarantineHash)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(targetPath) || !File.Exists(targetPath))
+                return targetPath;
+
+            using (var md5 = MD5.Create())
+            using (var stream = File.OpenRead(targetPath))
+            {
+                byte[] hash = md5.ComputeHash(stream);
+                string existingHash = Convert.ToHexString(hash).ToLowerInvariant();
+                if (string.Equals(existingHash, quarantineHash, StringComparison.OrdinalIgnoreCase))
+                    return targetPath;
+            }
+
+            string directory = Path.GetDirectoryName(targetPath) ?? "";
+            string fileName = Path.GetFileNameWithoutExtension(targetPath);
+            string extension = Path.GetExtension(targetPath);
+            string collisionPath = Path.Combine(directory, fileName + "_" + quarantineHash + extension);
+            int counter = 1;
+            while (File.Exists(collisionPath))
+            {
+                collisionPath = Path.Combine(directory, fileName + "_" + quarantineHash + "_" + counter + extension);
+                counter++;
+            }
+            return collisionPath;
+        }
+        catch
+        {
+            return targetPath;
         }
     }
 

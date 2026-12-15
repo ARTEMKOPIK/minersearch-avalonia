@@ -211,18 +211,21 @@
               <Button Grid.Column="1" Classes="link" Content="Открыть полностью" Command="{Binding OpenLogCommand}" />
             </Grid>
             <Border Background="{DynamicResource LogBgBrush}" CornerRadius="12" Padding="10" Height="200">
-              <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding LogTail}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                        <TextBlock Text="{Binding Time}" Classes="log" Foreground="#6B7F98" />
-                        <TextBlock Grid.Column="1" Text="{Binding Text}" Classes="log" Foreground="{Binding Foreground}" />
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </ScrollViewer>
+              <Grid>
+                <TextBlock Text="Журнал пуст — запустите проверку." Foreground="#8FA0BA" FontSize="12.5" VerticalAlignment="Center" HorizontalAlignment="Center" IsVisible="{Binding !HasLog}" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding HasLog}">
+                  <ItemsControl ItemsSource="{Binding LogTail}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                          <TextBlock Text="{Binding Time}" Classes="log" Foreground="#6B7F98" />
+                          <TextBlock Grid.Column="1" Text="{Binding Text}" Classes="log" Foreground="{Binding Foreground}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </Grid>
             </Border>
           </StackPanel>
         </Border>
