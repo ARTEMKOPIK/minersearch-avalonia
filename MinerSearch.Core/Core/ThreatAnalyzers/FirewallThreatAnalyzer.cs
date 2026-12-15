@@ -1,0 +1,58 @@
+using DBase;
+using MSearch.Core.ThreatDecisions;
+using MSearch.Core.ThreatObjects;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+
+namespace MSearch.Core.ThreatAnalyzers
+{
+    /// <summary>
+    /// Analyzes firewall rules.
+    /// </summary>
+    internal sealed class FirewallThreatAnalyzer : IThreatAnalyzer
+    {
+        public ThreatObjectKind Kind => ThreatObjectKind.FirewallRule;
+
+        private static bool _headerLogged = false;
+        private static readonly object _headerLock = new object();
+
+        public IEnumerable<ThreatDecision> Analyze(IThreatObject threat, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+
+            if (!_headerLogged)
+            {
+                lock (_headerLock)
+                {
+                    if (!_headerLogged)
+                    {
+                        AppConfig.GetInstance.LL.LogHeadMessage("_ScanFirewall");
+                        _headerLogged = true;
+                    }
+                }
+            }
+
+            FirewallRuleThreatObject rule = threat as FirewallRuleThreatObject;
+            if (rule == null) yield break;
+
+            int risk = 0;
+            bool isMalicious = false;
+
+            if (MSData.GetInstance.IsKnownMaliciousPath(rule.ApplicationName))
+            {
+                AppConfig.GetInstance.LL.LogMessage("[.]", "_FirewallRule_Matched", $"{rule.RuleName} → {rule.ApplicationName}", ConsoleColor.Gray);
+                risk += 3;
+                isMalicious = true;
+                rule.ShouldDelete = true;
+            }
+
+            if (risk == 0) yield break;
+
+            ScanObjectType objType = isMalicious ? ScanObjectType.Malware : ScanObjectType.Suspicious;
+
+            yield return new ThreatDecision(rule, risk, objType);
+        }
+    }
+}

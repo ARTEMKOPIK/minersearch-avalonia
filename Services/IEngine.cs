@@ -1,5 +1,3 @@
-using MinerSearch.Avalonia.Models;
-
 namespace MinerSearch.Avalonia.Services;
 
 public enum ScanMode { Quick, Full, Selective }
@@ -14,7 +12,8 @@ public sealed record ScanRequest(
     bool ScanOnly,
     bool AllDrives,
     bool RemoveEmptyTasks,
-    bool VerboseLog);
+    bool VerboseLog,
+    bool AutoAccept = false);
 
 public sealed class EngineProgressEventArgs : EventArgs
 {
@@ -35,11 +34,6 @@ public sealed class EngineLogEventArgs : EventArgs
     public string Tone { get; init; } = "info";
 }
 
-public sealed class EngineDiscoveryEventArgs : EventArgs
-{
-    public ResultDef Result { get; init; } = null!;
-}
-
 public sealed class EngineCountersEventArgs : EventArgs
 {
     public int Found { get; init; }
@@ -51,23 +45,24 @@ public sealed class EngineCountersEventArgs : EventArgs
 public sealed class EngineCompletedEventArgs : EventArgs
 {
     public bool Stopped { get; init; }
-    public IReadOnlyList<string> DiscoveredIds { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<EngineResult> Results { get; init; } = Array.Empty<EngineResult>();
 }
 
 /// <summary>
-/// Контракт движка проверки. В прототипе реализован <see cref="SimulationEngine"/>.
-/// Для подключения реального ядра MinerSearch достаточно адаптера над ScanWorkflow
-/// (Core/ScanWorkflow.cs), транслирующего ScanStageEventArgs / ScanProgressEventArgs /
-/// ScanCountersEventArgs / ScanCompletedEventArgs в эти события.
+/// Контракт движка проверки. Реализация по умолчанию — <see cref="MinerSearchCoreEngine"/>
+/// над реальным ядром MinerSearch (ScanWorkflow, 12 сканеров, анализаторы, обработчики).
 /// </summary>
 public interface IEngine
 {
     bool IsRunning { get; }
     event EventHandler<EngineProgressEventArgs>? ProgressChanged;
     event EventHandler<EngineLogEventArgs>? LogReceived;
-    event EventHandler<EngineDiscoveryEventArgs>? ResultDiscovered;
+    event EventHandler<EngineResult>? ResultDiscovered;
     event EventHandler<EngineCountersEventArgs>? CountersChanged;
+    event EventHandler<EngineReviewEventArgs>? ReviewRequested;
     event EventHandler<EngineCompletedEventArgs>? Completed;
+
     Task StartAsync(ScanRequest request, CancellationToken cancellationToken);
+    void SubmitReview(IReadOnlyDictionary<string, string> decisions);
     void Stop();
 }

@@ -1,227 +1,154 @@
-<p align="center">
-  <img src="docs/banner.svg" alt="MinerSearch — Aurora UI" width="100%">
-</p>
+# MinerSearch — Avalonia 11 / .NET 9 (Aurora UI + реальное ядро сканирования)
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Avalonia-11.3.23-35E0C8?style=for-the-badge&labelColor=050712" alt="Avalonia 11.3.23">
-  <img src="https://img.shields.io/badge/.NET-9.0-A78BFA?style=for-the-badge&labelColor=050712" alt=".NET 9">
-  <img src="https://img.shields.io/badge/Windows-x64-45E6A8?style=for-the-badge&labelColor=050712" alt="Windows x64">
-  <img src="https://img.shields.io/badge/version-1.5.0.0-FFC46B?style=for-the-badge&labelColor=050712" alt="version 1.5.0.0">
-</p>
+MinerSearch v1.5.0.0 — антимайнер для Windows (автор BlendLog, github.com/BlendLog/MinerSearch).
+Этот репозиторий — новый интерфейс на **Avalonia UI 11.3.23 / .NET 9** (тёмная/светлая тема Aurora)
+с **реальным ядром сканирования и лечения**, перенесённым из исходного WinForms-проекта
+(`~/projects/MinerSearch`, .NET Framework 4.8, namespace `MSearch.*`).
 
-<p align="center"><b>MinerSearch</b> — инструмент поиска скрытых майнеров для Windows.<br>Это новая версия интерфейса: выбранный дизайн <b>Aurora</b>, перенесённый на <b>Avalonia UI 11 + .NET 9</b>.</p>
+> ⚠️ **Предупреждение о тестовом запуске.** Программа выполняет реальную проверку системы и по решению
+> пользователя/анализаторов может удалять файлы, службы, задачи планировщика, правила брандмауэра и записи
+> реестра, а также помещать файлы в карантин. Запускайте только на тестовой машине или виртуальной машине
+> со снимком (snapshot). Приложение не является полноценной заменой антивирусу и предоставляется «как есть».
 
-<p align="center">
-  <img src="docs/screenshot-scan.png" alt="Главный экран" width="49%">
-  <img src="docs/screenshot-results.png" alt="Результаты проверки" width="49%">
-</p>
+## Что реально, а что нет
 
----
+### Подключено реальное ядро (папка `MinerSearch.Core/`)
 
-## ✨ Что внутри
+Перенесён и собирается под `net9.0` исходный код ядра без WinForms-зависимостей:
 
-| | |
-|---|---|
-| 🌌 **Aurora-эстетика** | Тёмная база `#050712` с бирюзово-фиолетовыми градиентными «блобами», стеклянные поверхности `rgba(255,255,255,.055)` и рамки `1px`, скругления 12–18 px |
-| 💠 **Свой взгляд на прогресс** | Кольцевой индикатор здоровья системы, мини-кольца этапов, градиентная шкала `#35E0C8 → #7B8CFF → #A78BFA` |
-| 🎨 **Две темы** | Тёмная по умолчанию, светлая — переключателем в «Настройках»; палитра вынесена в ресурсы |
-| 🖥️ **Горизонтальная навигация** | Сканирование · Результаты · Карантин · Настройки · О программе |
-| 🧭 **Живой скан** | Этапы, текущий объект, журнал, счётчики и кнопка «Остановить проверку» |
-| 🛡️ **Ревью угроз** | Построчный выбор действия, «Применить ко всем», «Продолжить с рекомендуемыми», «Пропустить все» |
-| 📦 **Один файл** | `MinerSearch.exe` ~44 МиБ, self-contained, Windows x64, без установки .NET |
-| 🔒 **Без сети** | Шрифты системные, внешних запросов в рантайме нет |
+- `Core/ScanWorkflow.cs` — полный цикл проверки: руткиты → процессы → остальные сканеры → сигнатуры →
+  обзор неизвестных → очистка; события `StageChanged`, `ItemProgress`, `CountersChanged`, `Completed`,
+  `IScanInteraction` (ревью/авто-подтверждение), `ScanRequest` (Quick/Full/Selective, этапы, глубина,
+  выбранная папка, ScanOnly, RemoveEmptyTasks, Verbose, FullScan).
+- **12 сканеров** (`Core/Scanners/`): `RootkitScanner`, `ProcessScanner`, `RegistryScanner`,
+  `ServiceScanner`, `TaskScanner`, `FirewallScanner`, `HostsThreatScanner`, `UserProfileScanner`,
+  `WmiScanner`, `SignatureScanner`, `FileSystemThreatScanner`, `ShellStartupScanner`.
+- **Анализаторы** (`Core/ThreatAnalyzers/`): процессов, реестра, служб, задач (включая анализ
+  PowerShell-скриптов), брандмауэра, hosts, WMI, профилей пользователей, оболочки, файловой системы,
+  каталогов, сигнатур, руткитов.
+- **Обработчики лечения** (`Core/ThreatHandlers/`): удаление/карантин файлов и каталогов, остановка
+  процессов, отключение/удаление/карантин служб, задач, веток реестра, правил брандмауэра, подписок WMI,
+  записей hosts, объектов автозапуска и профилей.
+- **Менеджеры** (`Core/Managers/`): `ScanManager`, `ThreatManager` (агрегация решений), `CleanManager`
+  (порядок очистки, фазы, учёт результатов), `PrivilegeManager`.
+- **Инфраструктура** (`Infrastructure/`): `Logger`, `LocalizedLogger`, `QuarantineManager` (список,
+  восстановление и удаление файлов/задач/служб/реестра), `TaskParser`, `WinTrust`, `UnlockObjectClass`,
+  `LogAnonymizer`, `utils.cs`.
+- **База признаков и утилиты**: `DBase/` (`MSData`, `Bfs`, `HashedString`), `Win32Wrapper/`
+  (`Native`, `NativeFileOperations`), `NetLib/` (`Internet`, `LogSender`, `UpdateChecker`),
+  ресурсы локализации из `Properties/Resources.resx` (используются русские строки, `ActiveLanguage=RU`).
+- `Core/ScanResult.cs`, `Core/QuarantineItem.cs` — модели результата и элемента карантина.
 
----
+### Адаптер ядра
 
-## 🚀 Быстрый старт
+`Services/MinerSearchCoreEngine.cs` реализует контракт `IEngine` поверх `ScanWorkflow`:
 
-1. Скачайте `MinerSearch.exe` из раздела **Releases**.
-2. Запустите — установка не требуется.
-3. Нажмите на карточку режима: **Быстрая**, **Полная** или **Выборочная** проверка.
-4. Если найдены неизвестные объекты — примите решение на экране ревью, затем откройте **Результаты**.
+- `ProgressChanged` ← `StageChanged` + `ItemProgress` (12 этапов UI, текущий объект, проценты);
+- `LogReceived` ← событие `Logger.LogLineWritten` (строки реального журнала ядра);
+- `ResultDiscovered` / `Completed` ← `ThreatManager.DecisionDetected` и `ScanCompletedEventArgs`
+  (`ScanResult` → `EngineResult` с типом, классом, действием, примечанием, SHA-256 файла, тяжестью);
+- `ReviewRequested` / `SubmitReview` ← `IScanInteraction.ShowThreatReview` (поток скана приостанавливается
+  до решения пользователя, затем решения передаются в `ThreatDecision.UserOverrideAction`);
+- `Stop` — отмена `CancellationToken`, `ScanWorkflow` корректно завершает прерванный скан (`Cancel`);
+- поддерживаются режимы Quick/Full/Selective, глубина 1–16, папка, ScanOnly, все диски, пустые задачи,
+  подробный лог и авто-принятие решений;
+- карантин в UI читается из реального `QuarantineManager.List()`, восстановление и удаление вызывают
+  `RestoreFile/RestoreTask/RestoreService/RestoreRegistry` и `Delete`.
 
-> [!NOTE]
-> Nano, `dotnet` на ПК не нужен: exe уже содержит всё необходимое.
+### Пустое начальное состояние
 
----
+Демо-данные из старого прототипа удалены из сборки по умолчанию:
 
-## 🖼 Скриншоты
+- при запуске на чистом месте счётчики **0 / 0 / 0 / 0**, кольцо здоровья **0 из 100** («Нет данных»),
+  списки результатов и карантина пусты, журнал пуст;
+- `Models/AppData.cs` содержит только метаданные 12 этапов и подписи действий обзора;
+- `Services/SimulationEngine.cs` и демонстрационные результаты/карантин удалены.
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshot-scan-run.png" alt="Живой скан"></td>
-    <td width="50%"><img src="docs/screenshot-settings.png" alt="Настройки"></td>
-  </tr>
-  <tr>
-    <td align="center">Живой скан: этапы, журнал, счётчики</td>
-    <td align="center">Настройки: тема, язык, тумблеры</td>
-  </tr>
-</table>
+### Что вырезано или адаптировано при переносе
 
----
+- Убраны WinForms-зависимости: `MessageBox`/`DialogDispatcher`/`System.Windows.Forms` в
+  `ProcessScanner`, `PrivilegeManager`, `utils.cs` заменены записью в журнал (модальные окна не блокируют
+  поток скана); `Program.cs`, `EnvironmentChecker.cs` и WinForms-UI исходника не переносились.
+- COM-ссылка `NetFwTypeLib` заменена поздним связыванием (`dynamic`) и минимальными перечислениями
+  `NET_FW_ACTION_`/`NET_FW_RULE_DIRECTION_` — сборка не требует COM interop и работает без tlbimp.
+- ACL-API (`File.GetAccessControl/SetAccessControl`) переведены на `FileInfo`-расширения .NET 9.
+- `ScanWorkflow`: авто-принятие неизвестных больше не читается/не пишется в реестр — значение приходит из
+  настроек UI через `IScanInteraction.ConfirmAutoAcceptUnknown()`; `CleanManager.GetDescription` открыт
+  для адаптера.
+- `Logger` дополнен событием `LogLineWritten`; `QuarantineManager` сделан публичным, в `QuarantineItem`
+  добавлена дата помещения.
+- Добавлен `app.manifest` с `requireAdministrator`: exe запрашивает права администратора при запуске.
 
-## 🧩 Возможности
+### Ограничения и что не проверено
 
-<details open>
-<summary><b>Сканирование</b></summary>
+- Реальное сканирование, лечение, службы, реестр, WMI, задачи, брандмауэр и P/Invoke работают только на
+  **Windows**. Сборка `net9.0` собирается и запускается на Linux для проверки UI, но на Linux эти API
+  недоступны: скан завершается без находок, подготовка окружения пишет предупреждение в журнал.
+- Windows-exe в этом окружении **не запускался** (Linux-контейнер без Windows/Wine). Проверены компиляция,
+  публикация PE32+ x64, запуск Linux-сборки под Xvfb и пустое стартовое состояние.
+- Не переносились консольный режим (`Program.cs`), загрузка обновлений/отправка логов (`netlib` присутствует
+  в сборке, но UI не вызывает), WinForms-диалоги и настройки через реестр (тема/язык/тумблеры живут в UI).
+- Восстановление/удаление реальных объектов карантина зависит от прав администратора и структуры записей
+  реестра Windows; на Linux список карантина пуст.
+- Антивирус может расценивать упаковку single-file exe как подозрительную (как и оригинальный продукт).
 
-- Кольцо здоровья системы и 4 метрики: **Найдено · Обезврежено · Подозрения · Пропущено**
-- Три режима: **Быстрый**, **Полный** (все локальные диски), **Выборочный**
-- В выборочном: 12 этапов — руткиты, процессы, реестр, службы, планировщик заданий, брандмауэр,
-  hosts, профили пользователей, WMI, сигнатуры, общесистемные каталоги, каталоги автозапуска;
-  глубина 1–16, выбор папки и чекбоксы «Только обнаружение», «Сканировать все локальные диски»,
-  «Удалять задачи с отсутствующим файлом», «Подробный лог»
-- Живой прогресс: этап, объект, журнал и кнопка **Остановить проверку**
-
-</details>
-
-<details open>
-<summary><b>Ревью неизвестных угроз</b></summary>
-
-- Карточки объектов и действие по каждой строке: **Карантин · Удалить · Завершить процесс · Отключить · Пропустить**
-- **Применить ко всем**, **Продолжить с рекомендуемыми**, **Пропустить все**
-- Навигация заблокирована, пока решение не принято
-
-</details>
-
-<details open>
-<summary><b>Результаты и карантин</b></summary>
-
-- Сводка, метрики, фильтры *Все / Угрозы / Подозрительные / Пропущенные*
-- Таблица: *Тип · Объект + SHA-256 · Класс · Действие · Примечание*, цвета тяжести
-- Баннер «Требуется перезагрузка» с подтверждением
-- Карантин: чекбоксы, выбор всех, восстановление, удаление с подтверждением, пустое состояние
-
-</details>
-
-<details open>
-<summary><b>Настройки и «О программе»</b></summary>
-
-- Тема (тёмная/светлая), язык RU/EN, тумблеры статистики и авто-принятия решений, EULA
-- Версия 1.5.0.0, Device ID с копированием, ссылки на Telegram и GitHub, дисклеймер
-- Модалки журнала, EULA и подтверждений; закрываются по **Escape**
-
-</details>
-
----
-
-## 🏗 Архитектура
-
-```mermaid
-flowchart LR
-    subgraph UI["Avalonia UI 11"]
-        MW[MainWindow] --> V[Views: Scan · Results · Review · Quarantine · Settings · About]
-        V --> VM[ViewModels / MainViewModel]
-    end
-    VM --> IE{{IEngine}}
-    IE --> SIM[SimulationEngine<br/>текущая реализация]
-    IE -. адаптер .-> CORE[ScanWorkflow<br/>Core/ из WinForms-версии]
-
-    classDef accent fill:#0d2f33,stroke:#35E0C8,stroke-width:1.5px,color:#eef0ff;
-    class IE,SIM,CORE accent;
-```
+## Структура репозитория
 
 ```
-MinerSearch.Avalonia.csproj
-Program.cs, App.axaml(.cs)     — вход, тема Fluent, ресурсы Aurora (Dark/Light)
-Controls/                      — RingControl, GradientProgress
-Models/AppData.cs              — этапы, результаты, карантин, действия ревью
-Services/IEngine.cs            — контракт движка
-Services/SimulationEngine.cs   — симулятор скана (текущая реализация)
-ViewModels/                    — MainViewModel, ItemViewModels, Palette, RelayCommand
-Views/                         — MainWindow + 6 экранов; модалки и тосты в MainWindow
-Styles/AuroraStyles.axaml      — стили кнопок, стеклянных карточек, полей, типографики
-docs/                          — баннер и скриншоты
+MinerSearch.Avalonia.csproj      — Avalonia-приложение (net9.0, Avalonia 11.3.23)
+Program.cs, App.axaml(.cs)       — вход, тема Fluent, ресурсы Aurora (Dark/Light)
+MinerSearch.Core/                — перенесённое реальное ядро (net9.0, отдельный проект)
+  Core/ (ScanWorkflow, Scanners, ThreatAnalyzers, ThreatHandlers, ThreatObjects, ThreatDecisions, Managers)
+  Infrastructure/ (Logger, LocalizedLogger, QuarantineManager, TaskParser, WinTrust, utils, ...)
+  DBase/, Win32Wrapper/, NetLib/, Properties/
+Services/IEngine.cs              — контракт движка (события, ревью, Stop)
+Services/EngineModels.cs         — EngineResult, EngineReviewItem, EngineQuarantineItem
+Services/MinerSearchCoreEngine.cs— адаптер реального ядра
+Controls/                        — RingControl, GradientProgress
+ViewModels/                      — MainViewModel, ItemViewModels, Palette, RelayCommand
+Views/                           — MainWindow, ScanView, ResultsView, ReviewView, QuarantineView,
+                                   SettingsView, AboutView (модалки и тосты в MainWindow)
+Styles/AuroraStyles.axaml        — стили Aurora UI
+docs/, .github/                  — материалы репозитория
 ```
 
-### Что реально, а что пока симуляция
+## Сборка и публикация
 
-> [!IMPORTANT]
-> Реальное ядро `Core/` из WinForms-версии (.NET Framework 4.8, P/Invoke, реестр, WMI) **не переносилось**.
-> Сейчас работает `SimulationEngine`: он воспроизводит 12 этапов, находки, SHA-256, журнал и тайминги
-> прототипа, не обращаясь к диску, реестру и сети. UI готов к подмене движка.
-
-Контракт `IEngine`: `ProgressChanged`, `LogReceived`, `ResultDiscovered`, `CountersChanged`, `Completed`.
-
-| Событие ядра `ScanWorkflow` | Событие `IEngine` |
-|---|---|
-| `StageChanged` (`ScanStageEventArgs`) | `ProgressChanged` |
-| `ProgressChanged` (`ScanProgressEventArgs`) | `ProgressChanged` |
-| `CountersChanged` (`ScanCountersEventArgs`) | `CountersChanged` |
-| строки лога | `LogReceived` |
-| результат сканирования | `ResultDiscovered` |
-| `Completed` (`ScanCompletedEventArgs`) | `Completed` |
-
-После адаптера `MinerSearchCoreEngine : IEngine` достаточно заменить `new SimulationEngine()`
-в `MainViewModel.cs` — Views и ViewModels не меняются.
-
----
-
-## 🎨 Палитра Aurora
-
-<table>
-  <tr>
-    <th align="left">Токен</th>
-    <th align="left">Тёмная тема</th>
-    <th align="left">Светлая тема</th>
-    <th align="left">Где используется</th>
-  </tr>
-  <tr><td><b>Background</b></td><td><code>#050712</code></td><td><code>#EEF1FB</code></td><td>Базовый фон</td></tr>
-  <tr><td><b>Surface</b></td><td><code>rgba(255,255,255,.055)</code></td><td><code>rgba(255,255,255,.72)</code></td><td>Стеклянные карточки</td></tr>
-  <tr><td><b>Text</b></td><td><code>#EEF0FF</code></td><td><code>#14172B</code></td><td>Основной текст</td></tr>
-  <tr><td><b>Muted</b></td><td><code>#A3ABCF</code></td><td><code>#545B7E</code></td><td>Подписи</td></tr>
-  <tr><td><b>Accent</b></td><td><code>#35E0C8</code></td><td><code>#0D9488</code></td><td>Кнопки, кольца, ссылки</td></tr>
-  <tr><td><b>Accent-2</b></td><td><code>#A78BFA</code></td><td><code>#7C3AED</code></td><td>Градиенты, акценты</td></tr>
-  <tr><td><b>OK</b></td><td><code>#45E6A8</code></td><td><code>#0E8A5F</code></td><td>Обезврежено</td></tr>
-  <tr><td><b>Warn</b></td><td><code>#FFC46B</code></td><td><code>#A35B00</code></td><td>Подозрения, перезагрузка</td></tr>
-  <tr><td><b>Danger</b></td><td><code>#FF6B81</code></td><td><code>#D92D4B</code></td><td>Угрозы, удаление</td></tr>
-</table>
-
-**Типографика:** Segoe UI (интерфейс), Consolas (пути, SHA-256, журнал). «Aurora-свечение» фона — три радиальных градиента: бирюза `#2DE2C8`, фиолет `#8B5CF6`, синий `#38BDF8`.
-
----
-
-## 🔧 Сборка
-
-Нужен **.NET SDK 9**. Кросс-публикация под Windows с Linux не требует Windows workload.
+Требуется .NET SDK 9. На Linux-контейнере NuGet может требовать прокси-окружение; пакеты также
+кэшируются в `~/.nuget/packages`.
 
 ```sh
-# обычная сборка
-dotnet build -c Release
+export PATH="$HOME/.dotnet:$PATH"
+export DOTNET_CLI_TELEMETRY_OPTOUT=1
 
-# self-contained single-file exe для Windows x64
+# Сборка (0 ошибок, 0 предупреждений)
+dotnet build -c Release -p:NuGetAudit=false
+
+# Публикация self-contained single-file exe для Windows x64
 dotnet publish -c Release -r win-x64 --self-contained true \
   -p:PublishSingleFile=true \
   -p:IncludeNativeLibrariesForSelfExtract=true \
-  -p:EnableCompressionInSingleFile=true
+  -p:EnableCompressionInSingleFile=false \
+  -p:NuGetAudit=false
 ```
 
-Результат: `bin/Release/net9.0/win-x64/publish/MinerSearch.exe`.
+Результат: `bin/Release/net9.0/win-x64/publish/MinerSearch.exe` (Windows x64, self-contained,
+single-file, with native libraries extraction). Для сборки без single-file уберите
+`PublishSingleFile`/`IncludeNativeLibrariesForSelfExtract`.
 
-Запуск для отладки (нужен X11/Xvfb): `dotnet run -c Debug`.
+Запуск Linux-сборки для проверки UI (нужен X11/Xvfb):
 
----
+```sh
+dotnet run -c Debug
+# или: xvfb-run -a dotnet bin/Debug/net9.0/MinerSearch.dll
+```
 
-## ✅ Проверено
+## Проверка
 
-- `dotnet build -c Release` — **0 ошибок, 0 предупреждений**
-- `dotnet publish -r win-x64 --self-contained` — один файл `MinerSearch.exe`, PE32+ GUI x86-64
-- Приложение запускалось под Xvfb 1440×900: проверены главный экран, обе темы, выборочный режим,
-  живой скан и остановка, ревью, результаты с фильтрами, карантин, настройки, «О программе»,
-  модалки журнала и EULA (Escape)
-- Внешний интернет в рантайме не используется
-
-> [!WARNING]
-> Сам exe под Windows в этой сборке не запускался — интерфейс проверен на том же коде,
-> собранном под Linux. Это оговаривается честно.
-
----
-
-## ℹ️ Об исходной версии
-
-MinerSearch — антимайнер для Windows, автор **BlendLog**.
-Исходный репозиторий: [BlendLog/MinerSearch](https://github.com/BlendLog/MinerSearch).
-WinForms-версия (.NET Framework 4.8) не изменялась; это её новый интерфейс.
-Лицензия исходного автора сохраняется — см. [LICENSE.MD](https://github.com/BlendLog/MinerSearch/blob/master/LICENSE.MD).
-
-<p align="center"><sub>Сделано с Aurora ✦ Avalonia 11 · .NET 9</sub></p>
+- `dotnet build -c Release`: exit code 0, 0 ошибок, 0 предупреждений (ядро + UI).
+- `dotnet publish -c Release -r win-x64 --self-contained true ...`: получен `MinerSearch.exe`,
+  `file` → `PE32+ executable for MS Windows 6.00 (GUI), x86-64`.
+- Linux-сборка запускалась под `Xvfb :99` (1440×900), проверены скриншотами: стартовый экран с пустым
+  состоянием (0 счётчиков, кольцо 0, пустые результаты/карантин/журнал), запуск быстрой проверки через
+  реальный `ScanWorkflow` (на Linux без находок, с записью предупреждения о недоступности Windows API).
+- На реальной Windows проверка не выполнялась — см. ограничения выше.

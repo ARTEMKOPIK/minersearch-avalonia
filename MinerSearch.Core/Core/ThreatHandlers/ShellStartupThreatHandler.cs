@@ -1,0 +1,145 @@
+using MSearch.Core.Managers;
+using MSearch.Core.ThreatDecisions;
+using MSearch.Core.ThreatObjects;
+using MSearch.Infrastructure;
+using System;
+using System.IO;
+using System.Threading;
+
+namespace MSearch.Core.ThreatHandlers
+{
+    /// <summary>
+    /// Handler for files from the Shell startup folder.
+    /// Deletes/quarantines the startup file and sets DisableExecute on ShortcutTargetFile.
+    /// </summary>
+    internal sealed class ShellStartupThreatHandler : IThreatHandler
+    {
+        public ThreatObjectKind Kind => ThreatObjectKind.ShellStartupFile;
+
+        public ApplyResult Apply(ThreatDecision decision, CleanupPhase phase, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+
+            var shellFile = decision.Target as ShellStartupFileThreatObject;
+            if (shellFile == null) return ApplyResult.NotApplicable;
+
+            if (phase == CleanupPhase.DisableExecuteOnly)
+            {
+                if (shellFile.ShortcutTargetFile != null && shellFile.ShortcutTargetFile.ShouldDisableExecute)
+                {
+                    return HandleDisableExecute(shellFile.ShortcutTargetFile.FilePath, decision);
+                }
+
+                return ApplyResult.Skipped;
+            }
+
+            if (phase == CleanupPhase.Finalize)
+            {
+                if (shellFile.ShouldDeleteFile)
+                {
+                    return HandleDeleteFile(shellFile.FilePath, decision);
+                }
+
+                if (shellFile.ShouldMoveToQuarantine)
+                {
+                    return HandleMoveToQuarantine(shellFile.FilePath, decision);
+                }
+
+                return ApplyResult.Skipped;
+            }
+
+            return ApplyResult.NotApplicable;
+        }
+
+        private ApplyResult HandleMoveToQuarantine(string path, ThreatDecision decision)
+        {
+            if (!File.Exists(path))
+            {
+                AppConfig.GetInstance.LL.LogMessage("[_]", "_FileIsNotFound", path, ConsoleColor.DarkGray);
+                return ApplyResult.NotApplicable;
+            }
+
+            try
+            {
+                Utils.AddToQuarantine(path);
+                if (!File.Exists(path))
+                {
+                    decision.ActionType = ScanActionType.Quarantine;
+                    return ApplyResult.Success;
+                }
+
+                UnlockObjectClass.ResetObjectACL(new FileInfo(path).DirectoryName);
+                File.SetAttributes(path, FileAttributes.Normal);
+
+                Utils.AddToQuarantine(path);
+
+                if (File.Exists(path))
+                {
+                    decision.ActionType = ScanActionType.Error;
+                    return ApplyResult.Failed;
+                }
+                else
+                {
+                    decision.ActionType = ScanActionType.Quarantine;
+                    return ApplyResult.Success;
+                }
+            }
+            catch (Exception ex)
+            {
+                decision.ApplyErrorMessage = ex.Message;
+                decision.ActionType = ScanActionType.Error;
+                AppConfig.GetInstance.LL.LogErrorMessage("_ErrorCannotRemove", ex, path, "_ObjectType_File");
+                return ApplyResult.Error;
+            }
+        }
+
+        private ApplyResult HandleDeleteFile(string path, ThreatDecision decision)
+        {
+            if (!File.Exists(path))
+            {
+                AppConfig.GetInstance.LL.LogMessage("[_]", "_FileIsNotFound", path, ConsoleColor.DarkGray);
+                return ApplyResult.NotApplicable;
+            }
+
+            try
+            {
+                File.SetAttributes(path, FileAttributes.Normal);
+                File.Delete(path);
+
+                if (!File.Exists(path))
+                {
+                    AppConfig.GetInstance.LL.LogSuccessMessage("_MaliciousFileDeleted", path);
+                    decision.ActionType = ScanActionType.Deleted;
+                    return ApplyResult.Success;
+                }
+
+                decision.ActionType = ScanActionType.Error;
+                return ApplyResult.Failed;
+            }
+            catch (Exception ex)
+            {
+                decision.ApplyErrorMessage = ex.Message;
+                decision.ActionType = ScanActionType.Error;
+                AppConfig.GetInstance.LL.LogErrorMessage("_ErrorCannotRemove", ex, path, "_ObjectType_File");
+                return ApplyResult.Error;
+            }
+        }
+
+        private ApplyResult HandleDisableExecute(string path, ThreatDecision decision)
+        {
+            try
+            {
+                UnlockObjectClass.DisableExecute(path);
+                decision.ActionType = ScanActionType.Skipped;
+                return ApplyResult.Success;
+            }
+            catch (Exception ex)
+            {
+                decision.ApplyErrorMessage = ex.Message;
+                decision.ActionType = ScanActionType.Error;
+                AppConfig.GetInstance.LL.LogErrorMessage("_WarnCannotDisableExecution", ex, path, "_ObjectType_File");
+                return ApplyResult.Error;
+            }
+        }
+    }
+}

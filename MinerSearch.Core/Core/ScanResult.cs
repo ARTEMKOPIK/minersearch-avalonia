@@ -1,0 +1,124 @@
+﻿using MSearch.Core;
+
+namespace MSearch
+{
+    /// <summary>
+    /// Actions that the analyzer determines automatically as a scan/cleanup result.
+    /// Can be final (Cured, Deleted, Quarantine) or intermediate/status (Active, Terminated, Inaccessible, etc.).
+    /// </summary>
+    public enum ScanActionType
+    {
+        Cured,
+        Deleted,
+        Quarantine,
+        Skipped,
+        Active,
+        Terminated,
+        Suspended,
+        Error,
+        Inaccessible,
+        Disabled,
+        LockedByAntivirus,
+        RebootPending
+    }
+
+    /// <summary>
+    /// Actions the user can choose manually in the threat review UI.
+    /// Contains only meaningful operations: delete, quarantine, skip, cure, terminate process.
+    /// </summary>
+    public enum ScanActionTypeUserSelected
+    {
+        Cure,       // Исцелить (исправить)
+        Quarantine, // Поместить в карантин
+        Delete,     // Удалить
+        Disable,    // Отключить (только для Service)
+        Terminate,  // Завершить процесс (только для Process)
+        Skip        // Пропустить (оставить как есть)
+    }
+
+    public enum ScanObjectType
+    {
+        Malware,
+        Unsafe,
+        Suspicious,
+        Infected,
+        Unknown,
+        Rootkit
+    }
+
+    public class ScanResult
+    {
+        public string Type { get; }
+        public string Path { get; }
+        public string Action { get; }
+        public string Note { get; }
+        public string Class { get; }
+
+        /// <summary>Unique ThreatObject Id for correct counting of unique threats</summary>
+        public string ThreatObjectId { get; }
+
+        public ScanObjectType RawType { get; }
+        public ScanActionType RawAction { get; }
+        public ThreatObjectKind RawClass { get; }
+
+        public ScanResult(ScanObjectType _type, string _Path, ScanActionType actionType, string note = null, string threatObjectId = null, ThreatObjectKind @class = default)
+        {
+            Type = GetLocalizedType(_type);
+            Action = GetLocalizedAction(actionType);
+            Path = _Path;
+            Note = note;
+            ThreatObjectId = threatObjectId;
+            Class = LocalizedLogger.GetObjectTypeName(@class);
+            RawType = _type;
+            RawAction = actionType;
+            RawClass = @class;
+        }
+
+        static string GetLocalizedType(ScanObjectType rawType)
+        {
+            switch (rawType)
+            {
+                case ScanObjectType.Malware:
+                    return AppConfig.GetInstance.LL.GetLocalizedString("_ThreatType_Malware");
+                case ScanObjectType.Unsafe:
+                    return AppConfig.GetInstance.LL.GetLocalizedString("_ThreatType_Unsafe");
+                case ScanObjectType.Suspicious:
+                    return AppConfig.GetInstance.LL.GetLocalizedString("_ThreatType_Suspicious");
+                case ScanObjectType.Infected:
+                    return AppConfig.GetInstance.LL.GetLocalizedString("_ThreatType_Infected");
+                default:
+                    return AppConfig.GetInstance.LL.GetLocalizedString("_ThreatType_Unknown");
+
+            }
+        }
+
+        static string GetLocalizedAction(ScanActionType action)
+        {
+            switch (action)
+            {
+                case ScanActionType.Cured:
+                    return AppConfig.GetInstance.LL.GetLocalizedString("_ActionType_Cured");
+                case ScanActionType.Quarantine:
+                    return AppConfig.GetInstance.LL.GetLocalizedString("_MovedToQuarantine");
+                case ScanActionType.Deleted:
+                    return AppConfig.GetInstance.LL.GetLocalizedString("_ActionType_Deleted");
+                case ScanActionType.Error:
+                    return AppConfig.GetInstance.LL.GetLocalizedString("_Error");
+                case ScanActionType.Active:
+                    return AppConfig.GetInstance.LL.GetLocalizedString("_ActionType_Active");
+                case ScanActionType.Terminated:
+                    return AppConfig.GetInstance.LL.GetLocalizedString("_ActionType_Terminated");
+                case ScanActionType.Inaccessible:
+                    return AppConfig.GetInstance.LL.GetLocalizedString("_ActionType_Inaccessible");
+                case ScanActionType.Disabled:
+                    return AppConfig.GetInstance.LL.GetLocalizedString("_ActionType_Disabled");
+                case ScanActionType.LockedByAntivirus:
+                    return AppConfig.GetInstance.LL.GetLocalizedString("_ActionType_LockedByAV");
+                case ScanActionType.RebootPending:
+                    return AppConfig.GetInstance.LL.GetLocalizedString("_ActionType_RebootPending");
+                default:
+                    return AppConfig.GetInstance.LL.GetLocalizedString("_ActionType_Skipped");
+            }
+        }
+    }
+}

@@ -47,19 +47,17 @@ public sealed class StageVm : ObservableObject
 {
     private EngineStageStatus _status;
     private double _progress;
-    private string _note = "";
-    private readonly string _id;
+    private string _note;
 
     public StageVm(string id, int index, string name, string desc, EngineStageStatus status)
     {
-        _id = id; Index = index; Name = name; Desc = desc; _status = status; _note = desc;
+        Id = id; Index = index; Name = name; Desc = desc; _status = status; _note = desc;
     }
 
-    public string Id => _id;
+    public string Id { get; }
     public int Index { get; }
     public string Name { get; }
     public string Desc { get; }
-    public string NumberText => (Index + 1).ToString("00");
 
     public EngineStageStatus Status
     {
@@ -67,9 +65,7 @@ public sealed class StageVm : ObservableObject
         set
         {
             if (SetProperty(ref _status, value))
-            {
-                RaiseAll(nameof(StatusText), nameof(StatusBrush), nameof(RingLabel), nameof(IsActive));
-            }
+                RaiseAll(nameof(StatusText), nameof(StatusBrush), nameof(RingLabel));
         }
     }
 
@@ -87,8 +83,6 @@ public sealed class StageVm : ObservableObject
         get => _note;
         set => SetProperty(ref _note, value);
     }
-
-    public bool IsActive => _status == EngineStageStatus.Active;
 
     public string StatusText => _status switch
     {
@@ -111,7 +105,7 @@ public sealed class StageVm : ObservableObject
 
 public sealed class ResultVm : ObservableObject
 {
-    public ResultDef Def { get; }
+    public EngineResult Def { get; }
     public string Id => Def.Id;
     public string Type => Def.Type;
     public string Severity => Def.Severity;
@@ -126,7 +120,7 @@ public sealed class ResultVm : ObservableObject
     private string _action;
     private string _outcome;
 
-    public ResultVm(ResultDef def, string action, string outcome)
+    public ResultVm(EngineResult def, string action, string outcome)
     {
         Def = def; _action = action; _outcome = outcome;
     }
@@ -208,19 +202,19 @@ public sealed class ReviewItemVm : ObservableObject
     private readonly Action _changed;
     private string _selectedActionLabel = Placeholder;
 
-    public ResultDef Def { get; }
-    public string Id => Def.Id;
-    public string Path => Def.Path;
-    public string ClassName => Def.ClassName;
-    public string Reason => Def.Reason;
-    public string ShaShort => $"SHA-256: {Def.Sha[..Math.Min(32, Def.Sha.Length)]}…";
-    public string RecommendedLabel => AppData.ReviewActions.FirstOrDefault(a => a.Value == Def.Recommended)?.Label ?? "—";
-    public string RecommendedValue => Def.Recommended;
+    public EngineReviewItem Item { get; }
+    public string Id => Item.Id;
+    public string Path => Item.Path;
+    public string ClassName => Item.ClassName;
+    public string Reason => Item.Reason;
+    public string ShaShort => string.IsNullOrEmpty(Item.Sha) ? "—" : $"SHA-256: {Item.Sha[..Math.Min(32, Item.Sha.Length)]}…";
+    public string RecommendedLabel => AppData.ReviewActions.FirstOrDefault(a => a.Value == Item.Recommended)?.Label ?? "—";
+    public string RecommendedValue => Item.Recommended;
     public IReadOnlyList<string> ActionOptions => ActionLabels;
 
-    public ReviewItemVm(ResultDef def, Action changed)
+    public ReviewItemVm(EngineReviewItem item, Action changed)
     {
-        Def = def; _changed = changed;
+        Item = item; _changed = changed;
     }
 
     public string SelectedActionLabel
@@ -238,7 +232,7 @@ public sealed class ReviewItemVm : ObservableObject
 
     public string SelectedActionValue => AppData.ReviewActions.FirstOrDefault(a => a.Label == _selectedActionLabel)?.Value ?? "";
     public bool IsChosen => !string.IsNullOrEmpty(SelectedActionLabel) && SelectedActionLabel != Placeholder;
-    public bool MatchesRecommendation => IsChosen && SelectedActionValue == Def.Recommended;
+    public bool MatchesRecommendation => IsChosen && SelectedActionValue == Item.Recommended;
 
     public IBrush PathBrush => Palette.Text;
     public IBrush ReasonBrush => Palette.Text;
@@ -248,39 +242,37 @@ public sealed class ReviewItemVm : ObservableObject
     public IBrush RecBorder => new SolidColorBrush(Color.Parse(Palette.IsDark ? "#5935E0C8" : "#590D9488"));
     public IBrush CardBorder => Palette.Accent2;
     public IBrush MatchBrush => Palette.Ok;
-    public IBrush SelectedBorder => IsChosen ? Palette.Accent : new SolidColorBrush(Color.Parse(Palette.IsDark ? "#3DFFFFFF" : "#331E2350"));
 
     public void RefreshTheme()
     {
         RaiseAll(nameof(PathBrush), nameof(ReasonBrush), nameof(MutedBrush), nameof(RecForeground), nameof(RecBackground),
-            nameof(RecBorder), nameof(CardBorder), nameof(MatchBrush), nameof(SelectedBorder));
+            nameof(RecBorder), nameof(CardBorder), nameof(MatchBrush));
     }
 }
 
 public sealed class QuarantineItemVm : ObservableObject
 {
     private bool _isSelected;
+    private readonly Action _onSelectionChanged;
 
-    public QuarantineDef Def { get; }
-    public string Id => Def.Id;
-    public string Kind => Def.Kind;
-    public string Title => Def.Title;
-    public string Path => Def.Path;
-    public string Size => Def.Size;
-    public string Date => Def.Date;
-    public string Threat => Def.Threat;
+    public EngineQuarantineItem Item { get; }
+    public string Id => Item.Id;
+    public string Kind => Item.Kind;
+    public string Title => Item.Title;
+    public string Path => Item.Path;
+    public string Size => Item.Size;
+    public string Date => Item.Date;
+    public string Threat => Item.Threat;
     public RelayCommand RestoreCommand { get; }
     public RelayCommand DeleteCommand { get; }
 
-    public QuarantineItemVm(QuarantineDef def, Action<QuarantineItemVm> onRestore, Action<QuarantineItemVm> onDelete, Action onSelectionChanged)
+    public QuarantineItemVm(EngineQuarantineItem item, Action<QuarantineItemVm> onRestore, Action<QuarantineItemVm> onDelete, Action onSelectionChanged)
     {
-        Def = def;
+        Item = item;
+        _onSelectionChanged = onSelectionChanged;
         RestoreCommand = new RelayCommand(() => onRestore(this));
         DeleteCommand = new RelayCommand(() => onDelete(this));
-        _onSelectionChanged = onSelectionChanged;
     }
-
-    private readonly Action _onSelectionChanged;
 
     public bool IsSelected
     {

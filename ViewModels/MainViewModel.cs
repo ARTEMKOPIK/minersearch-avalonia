@@ -12,11 +12,11 @@ namespace MinerSearch.Avalonia.ViewModels;
 
 public sealed class MainViewModel : ObservableObject
 {
-    private readonly SimulationEngine _engine = new();
-    private readonly List<string> _discovered = new();
-    private readonly Dictionary<string, string> _reviewed = new();
+    private readonly MinerSearchCoreEngine _engine = new();
+    private readonly List<EngineResult> _lastResults = new();
     private readonly List<ResultVm> _effectiveResults = new();
     private readonly DispatcherTimer _toastTimer;
+    private readonly DispatcherTimer _scanTimer;
     private readonly Stopwatch _scanWatch = new();
     private CancellationTokenSource? _scanCts;
 
@@ -25,17 +25,17 @@ public sealed class MainViewModel : ObservableObject
     private bool _isScanRunning;
     private bool _isScanStopped;
     private bool _isReviewActive;
-    private bool _hasLastScan = true;
+    private bool _hasLastScan;
     private bool _rebootDone;
     private bool _isSelectiveOpen;
     private ScanMode _mode = ScanMode.Quick;
     private double _scanProgress;
     private string _currentStageLabel = "";
     private string _currentItem = "";
-    private string _elapsedText = "00:24";
+    private string _elapsedText = "00:00";
     private int _processedCount;
     private double _scanDepth = 8;
-    private string _folder = "C:\\Users\\Алексей\\Downloads";
+    private string _folder = "";
     private bool _scanOnly;
     private bool _scanAllDrives;
     private bool _removeEmptyTasks;
@@ -56,6 +56,11 @@ public sealed class MainViewModel : ObservableObject
     private string _toastText = "";
     private bool _toastVisible;
     private bool _toastIsWarn;
+    private int _found;
+    private int _neutralized;
+    private int _suspicious;
+    private int _skipped;
+    private DateTime? _lastScanTime;
 
     public ObservableCollection<StageOptionVm> StageOptions { get; } = new();
     public ObservableCollection<StageVm> ScanStages { get; } = new();
@@ -72,6 +77,8 @@ public sealed class MainViewModel : ObservableObject
         Palette.IsDark = true;
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); IsToastVisible = false; };
+        _scanTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _scanTimer.Tick += (_, _) => { if (IsScanRunning || IsScanStopped) ElapsedText = FormatElapsed(_scanWatch.Elapsed); };
 
         // Commands
         NavScanCommand = new RelayCommand(() => Navigate("scan"));
@@ -104,7 +111,11 @@ public sealed class MainViewModel : ObservableObject
 
         OpenLogCommand = new RelayCommand(() => IsLogModalOpen = true);
         OpenEulaCommand = new RelayCommand(() => IsEulaModalOpen = true);
-        LogsFolderCommand = new RelayCommand(() => ShowToast("Журналы проверок: C:\\ProgramData\\MinerSearch\\Logs"));
+        LogsFolderCommand = new RelayCommand(() =>
+        {
+            var folder = _engine.LogsFolder;
+            ShowToast(string.IsNullOrEmpty(folder) ? "Журналы проверок ещё не созданы" : $"Журналы проверок: {folder}");
+        });
         GoQuarantineCommand = new RelayCommand(() => Navigate("quarantine"));
         GoScanCommand = new RelayCommand(() => Navigate("scan"));
         OpenResultsCommand = new RelayCommand(() => Navigate("results"));
@@ -118,30 +129,34 @@ public sealed class MainViewModel : ObservableObject
         RestoreSelectedCommand = new RelayCommand(RestoreSelected, () => SelectedQuarantineCount > 0);
         DeleteSelectedCommand = new RelayCommand(() => RequestDelete(QuarantineItems.Where(q => q.IsSelected)), () => SelectedQuarantineCount > 0);
         ConfirmDeleteCommand = new RelayCommand(ConfirmDelete);
-        RefreshQuarantineCommand = new RelayCommand(() => ShowToast("Список карантина обновлён"));
+        RefreshQuarantineCommand = new RelayCommand(() => { ReloadQuarantine(); ShowToast("Список карантина обновлён"); });
 
         // Engine events
         _engine.ProgressChanged += OnEngineProgress;
         _engine.LogReceived += OnEngineLog;
         _engine.ResultDiscovered += OnEngineDiscovery;
+        _engine.CountersChanged += OnEngineCounters;
+        _engine.ReviewRequested += OnEngineReviewRequested;
         _engine.Completed += OnEngineCompleted;
 
         // Selective stage options
         foreach (var s in AppData.Stages)
             StageOptions.Add(new StageOptionVm(s.Id, s.Name, s.Desc, true, OnStageOptionChanged));
 
-        // Initial preloaded completed scan (same demo state as the Aurora prototype)
-        foreach (var r in AppData.Results) _discovered.Add(r.Id);
-        _reviewed["u1"] = "quarantine";
-        _reviewed["u2"] = "skip";
-        foreach (var entry in BuildInitialLog()) AppendLogEntry(entry);
-
-        // Quarantine
-        foreach (var q in AppData.QuarantineInitial)
-            QuarantineItems.Add(new QuarantineItemVm(q, qv => RestoreItems(new[] { qv }), qv => RequestDelete(new[] { qv }), OnQuarantineSelectionChanged));
-
-        UpdateCountersAndResults();
+        // Real quarantine storage (empty on a clean machine)
+        ReloadQuarantine();
         UpdateQuarantineMeta();
+        RaiseAll(nameof(IsScanPage), nameof(IsResultsPage), nameof(IsQuarantinePage), nameof(IsSettingsPage), nameof(IsAboutPage), nameof(IsReviewPage),
+            nameof(IsScanDashboardVisible), nameof(IsScanRunningVisible), nameof(IsSelectivePanelVisible),
+            nameof(HasLastScan), nameof(HeroTitle), nameof(HeroSummary), nameof(HeroStatusText), nameof(HealthLabel), nameof(HealthSub),
+            nameof(HealthCaption), nameof(LastScanDateText), nameof(LastScanSummary),
+            nameof(FoundText), nameof(NeutralizedText), nameof(SuspiciousText), nameof(SkippedText),
+            nameof(ResultsEyebrow), nameof(ResultsSummary), nameof(HasResults), nameof(ShowResultsEmpty), nameof(ShowNoFilteredResults),
+            nameof(ResultsEmptyTitle), nameof(ResultsEmptyText), nameof(FilterAllLabel), nameof(FilterThreatsLabel),
+            nameof(FilterSuspiciousLabel), nameof(FilterSkippedLabel), nameof(ResultCountText),
+            nameof(FilterIsAll), nameof(FilterIsThreats), nameof(FilterIsSuspicious), nameof(FilterIsSkipped),
+            nameof(HasRebootPending), nameof(ShowRebootBanner), nameof(ShowStoppedBanner),
+            nameof(StatusText), nameof(StatusIsWarn), nameof(NavStatusBrush));
     }
 
     // ===== Navigation =====
@@ -170,6 +185,11 @@ public sealed class MainViewModel : ObservableObject
         }
         if (page == "review" && !_isReviewActive) return;
         _currentPage = page;
+        RaisePageFlags();
+    }
+
+    private void RaisePageFlags()
+    {
         RaiseAll(nameof(IsScanPage), nameof(IsResultsPage), nameof(IsQuarantinePage), nameof(IsSettingsPage), nameof(IsAboutPage), nameof(IsReviewPage), nameof(ShowStoppedBanner));
     }
 
@@ -191,7 +211,7 @@ public sealed class MainViewModel : ObservableObject
         foreach (var s in ScanStages) s.RefreshTheme();
         foreach (var r in ReviewItems) r.RefreshTheme();
         foreach (var q in QuarantineItems) q.RefreshTheme();
-        RaiseAll(nameof(ToastBrush), nameof(LogModalBorder), nameof(RebootBannerVisible));
+        RaiseAll(nameof(ToastBrush), nameof(LogModalBorder));
     }
 
     // ===== Settings / language =====
@@ -240,12 +260,11 @@ public sealed class MainViewModel : ObservableObject
     public bool IsEulaModalOpen { get => _isEulaModalOpen; set => SetProperty(ref _isEulaModalOpen, value); }
     public bool IsRebootModalOpen { get => _isRebootModalOpen; set => SetProperty(ref _isRebootModalOpen, value); }
     public bool IsDeleteModalOpen { get => _isDeleteModalOpen; set => SetProperty(ref _isDeleteModalOpen, value); }
-    public bool IsAnyModalOpen => _isLogModalOpen || _isEulaModalOpen || _isRebootModalOpen || _isDeleteModalOpen;
     public string DeleteModalText { get => _deleteModalText; set => SetProperty(ref _deleteModalText, value); }
     public ICommand CloseModalCommand { get; }
     public ICommand ConfirmRebootCommand { get; }
     public ICommand ConfirmDeleteCommand { get; }
-    public string LogFilePath => AppData.LogFile;
+    public string LogFilePath => string.IsNullOrEmpty(_engine.LogFilePath) ? "Журнал появится после первой проверки" : _engine.LogFilePath;
 
     public void CloseModals()
     {
@@ -259,7 +278,8 @@ public sealed class MainViewModel : ObservableObject
     {
         _rebootDone = true;
         IsRebootModalOpen = false;
-        UpdateCountersAndResults();
+        foreach (var vm in _effectiveResults) vm.SetRebootDone(true);
+        RaiseAll(nameof(HasRebootPending), nameof(ShowRebootBanner), nameof(StatusText), nameof(StatusIsWarn), nameof(NavStatusBrush));
         ShowToast("Перезагрузка запланирована: объекты будут удалены при старте системы");
     }
 
@@ -336,8 +356,8 @@ public sealed class MainViewModel : ObservableObject
     {
         get
         {
-            if (IsScanRunning) return "Идёт проверка";
             if (_isReviewActive) return "Требуется решение";
+            if (IsScanRunning) return "Идёт проверка";
             if (IsScanStopped) return "Проверка остановлена";
             if (HasRebootPending) return "Требуется перезагрузка";
             return "Готов к проверке";
@@ -372,8 +392,8 @@ public sealed class MainViewModel : ObservableObject
     public ICommand GoQuarantineCommand { get; }
     public ICommand GoScanCommand { get; }
 
-    public string ScanHeaderEyebrow => $"{ModeLabel(_mode)} проверка · глубина {CurrentDepthForDisplay()}" + (string.IsNullOrWhiteSpace(Folder) || _mode != ScanMode.Selective ? "" : $" · {Folder}");
-    public string ScanRunningTitle => IsScanStopped ? "Проверка остановлена" : "Идёт проверка системы";
+    public string ScanHeaderEyebrow => $"{ModeLabel(_mode)} проверка · глубина {CurrentDepthForDisplay()}" + (string.IsNullOrWhiteSpace(_folder) || _mode != ScanMode.Selective ? "" : $" · {_folder}");
+    public string ScanRunningTitle => IsScanStopped ? "Проверка остановлена" : (_isReviewActive ? "Обзор неизвестных объектов" : "Идёт проверка системы");
     public string ScanRunningSubtitle => IsScanStopped
         ? "Процесс проверки прерван. Уже найденные объекты сохранены в результатах."
         : "Не закрывайте окно. Проверку можно остановить — найденные объекты останутся в результатах.";
@@ -386,13 +406,11 @@ public sealed class MainViewModel : ObservableObject
         _ => "Выборочная",
     };
 
-    public IReadOnlyList<StageVm> Stages => ScanStages;
-
     // Counters
-    public int Found { get; private set; }
-    public int Neutralized { get; private set; }
-    public int Suspicious { get; private set; }
-    public int Skipped { get; private set; }
+    public int Found { get => _found; private set { if (SetProperty(ref _found, value)) OnPropertyChanged(nameof(FoundText)); } }
+    public int Neutralized { get => _neutralized; private set { if (SetProperty(ref _neutralized, value)) OnPropertyChanged(nameof(NeutralizedText)); } }
+    public int Suspicious { get => _suspicious; private set { if (SetProperty(ref _suspicious, value)) OnPropertyChanged(nameof(SuspiciousText)); } }
+    public int Skipped { get => _skipped; private set { if (SetProperty(ref _skipped, value)) OnPropertyChanged(nameof(SkippedText)); } }
     public string FoundText => Found.ToString();
     public string NeutralizedText => Neutralized.ToString();
     public string SuspiciousText => Suspicious.ToString();
@@ -400,16 +418,16 @@ public sealed class MainViewModel : ObservableObject
 
     // Health hero
     public double HealthScore { get; private set; }
-    public string HealthLabel => _hasLastScan ? Math.Round(HealthScore).ToString("0") : "—";
-    public string HealthSub => _hasLastScan ? "из 100" : "нет данных";
-    public string HealthCaption => !_hasLastScan ? "Индекс здоровья" : HealthScore >= 80 ? "Хорошее состояние" : "Требует внимания";
+    public string HealthLabel => Math.Round(HealthScore).ToString("0");
+    public string HealthSub => "из 100";
+    public string HealthCaption => !_hasLastScan ? "Нет данных" : HealthScore >= 80 ? "Хорошее состояние" : "Требует внимания";
     public bool HasLastScan => _hasLastScan;
     public string HeroStatusText => _hasLastScan ? "Последняя проверка завершена" : "Готов к проверке";
     public string HeroTitle => !_hasLastScan ? "Система ещё не проверялась" : HealthScore >= 80 ? "Система под контролем" : "Система требует внимания";
     public string HeroSummary => !_hasLastScan
         ? "Запустите проверку, чтобы оценить состояние системы и получить индекс здоровья."
-        : $"Последняя проверка: 15.05.2024 · {ModeLabel(_mode)} режим. Обезврежено {Neutralized} из {Found} найденных объектов.";
-    public string LastScanDateText => _hasLastScan ? "15.05.2024 · 09:42" : "ещё не выполнялась";
+        : $"Последняя проверка: {_lastScanTime:dd.MM.yyyy HH:mm} · {ModeLabel(_mode)} режим. Обезврежено {Neutralized} из {Found} найденных объектов.";
+    public string LastScanDateText => _hasLastScan && _lastScanTime.HasValue ? _lastScanTime.Value.ToString("dd.MM.yyyy · HH:mm") : "ещё не выполнялась";
     public string LastScanSummary => _hasLastScan
         ? $"{ModeLabel(_mode)} режим · {ElapsedText} · найдено {Found} объектов"
         : "Запустите проверку, чтобы увидеть сводку и список найденных объектов.";
@@ -431,8 +449,11 @@ public sealed class MainViewModel : ObservableObject
         _mode = mode;
         _isReviewActive = false;
         _rebootDone = false;
-        _discovered.Clear();
-        _reviewed.Clear();
+        _hasLastScan = false;
+        _lastScanTime = null;
+        _lastResults.Clear();
+        _effectiveResults.Clear();
+        Results.Clear();
         ReviewItems.Clear();
         SelectedBulkAction = ReviewItemVm.Placeholder;
         _filter = "all";
@@ -441,6 +462,8 @@ public sealed class MainViewModel : ObservableObject
         _currentItem = "";
         _currentStageLabel = "";
         _elapsedText = "00:00";
+        _found = _neutralized = _suspicious = _skipped = 0;
+        HealthScore = 0;
         LogEntries.Clear();
         LogTail.Clear();
         ScanStages.Clear();
@@ -453,23 +476,17 @@ public sealed class MainViewModel : ObservableObject
         IsSelectiveOpen = false;
         IsScanRunning = true;
         _currentPage = "scan";
-        RaiseAll(nameof(IsScanPage), nameof(IsResultsPage), nameof(IsQuarantinePage), nameof(IsSettingsPage), nameof(IsAboutPage), nameof(IsReviewPage));
-        RaiseAll(nameof(ScanHeaderEyebrow), nameof(ScanRunningTitle), nameof(ScanRunningSubtitle), nameof(CurrentStageLabel), nameof(CurrentItem), nameof(ProcessedText), nameof(ElapsedText));
-
-        // Reset results/counters for a new scan
-        _effectiveResults.Clear();
-        Results.Clear();
-        UpdateCountersAndResults();
-        RaiseAll(nameof(FilterAllLabel), nameof(FilterThreatsLabel), nameof(FilterSuspiciousLabel), nameof(FilterSkippedLabel), nameof(ResultsSummary), nameof(ResultsEyebrow));
-
-        foreach (var line in new[]
-                 {
-                     "MinerSearch v" + AppData.Version,
-                     "Проверка прав администратора: выполнена",
-                     "Загрузка баз сигнатур: 2 148 320 записей",
-                     $"Запуск {ModeLabel(mode).ToLowerInvariant()} проверки (глубина {CurrentDepthForDisplay()})",
-                 })
-            AddLogLine(line);
+        RaisePageFlags();
+        RaiseAll(nameof(ScanHeaderEyebrow), nameof(ScanRunningTitle), nameof(ScanRunningSubtitle), nameof(CurrentStageLabel), nameof(CurrentItem),
+            nameof(ProcessedText), nameof(ElapsedText), nameof(ScanProgress), nameof(ScanProgressPercentText),
+            nameof(Found), nameof(Neutralized), nameof(Suspicious), nameof(Skipped), nameof(FoundText), nameof(NeutralizedText), nameof(SuspiciousText), nameof(SkippedText),
+            nameof(HealthScore), nameof(HealthLabel), nameof(HealthCaption), nameof(HasLastScan), nameof(HeroTitle), nameof(HeroSummary), nameof(HeroStatusText),
+            nameof(LastScanDateText), nameof(LastScanSummary), nameof(StatusText), nameof(StatusIsWarn), nameof(NavStatusBrush),
+            nameof(ResultsSummary), nameof(ResultsEyebrow), nameof(HasResults), nameof(ShowResultsEmpty), nameof(ShowNoFilteredResults),
+            nameof(ResultsEmptyTitle), nameof(ResultsEmptyText), nameof(FilterAllLabel), nameof(FilterThreatsLabel),
+            nameof(FilterSuspiciousLabel), nameof(FilterSkippedLabel), nameof(ResultCountText),
+            nameof(FilterIsAll), nameof(FilterIsThreats), nameof(FilterIsSuspicious), nameof(FilterIsSkipped),
+            nameof(HasRebootPending), nameof(ShowRebootBanner));
 
         var request = new ScanRequest(
             mode,
@@ -479,23 +496,28 @@ public sealed class MainViewModel : ObservableObject
             mode == ScanMode.Selective && _scanOnly,
             mode == ScanMode.Selective && _scanAllDrives,
             mode == ScanMode.Selective && _removeEmptyTasks,
-            mode == ScanMode.Selective && _verboseLog);
+            mode == ScanMode.Selective && _verboseLog,
+            _autoAccept);
 
         _scanWatch.Restart();
+        _scanTimer.Start();
         ShowToast($"Запущена {ModeLabel(mode).ToLowerInvariant()} проверка");
         try
         {
             await _engine.StartAsync(request, _scanCts.Token);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
         {
-            // Stop handled via Completed event
+            ShowToast("Не удалось запустить проверку: " + ex.Message, warn: true);
+            IsScanRunning = false;
         }
     }
 
     private void StopScan()
     {
         if (!IsScanRunning) return;
+        ShowToast("Останавливаем проверку…", warn: true);
         _engine.Stop();
     }
 
@@ -503,9 +525,14 @@ public sealed class MainViewModel : ObservableObject
     {
         _isScanStopped = false;
         _isScanRunning = false;
+        _isReviewActive = false;
         _hasLastScan = false;
-        _discovered.Clear();
-        _reviewed.Clear();
+        _lastScanTime = null;
+        _lastResults.Clear();
+        _effectiveResults.Clear();
+        Results.Clear();
+        ReviewItems.Clear();
+        SelectedBulkAction = ReviewItemVm.Placeholder;
         LogEntries.Clear();
         LogTail.Clear();
         ScanStages.Clear();
@@ -514,14 +541,20 @@ public sealed class MainViewModel : ObservableObject
         _currentStageLabel = "";
         _elapsedText = "00:00";
         _processedCount = 0;
-        _effectiveResults.Clear();
-        Results.Clear();
-        UpdateCountersAndResults();
-        RaiseAll(nameof(IsScanStopped), nameof(IsScanRunning), nameof(IsScanDashboardVisible), nameof(IsScanRunningVisible),
-            nameof(HasLastScan), nameof(HeroStatusText), nameof(HeroTitle), nameof(HeroSummary), nameof(HealthLabel), nameof(HealthSub), nameof(HealthCaption),
-            nameof(LastScanDateText), nameof(LastScanSummary), nameof(ScanRunningTitle), nameof(ScanRunningSubtitle), nameof(StatusText));
+        _found = _neutralized = _suspicious = _skipped = 0;
+        HealthScore = 0;
+        _scanWatch.Reset();
+        _scanTimer.Stop();
+        RaiseAll(nameof(IsScanStopped), nameof(IsScanRunning), nameof(IsScanDashboardVisible), nameof(IsScanRunningVisible), nameof(IsReviewActive), nameof(IsReviewLocked),
+            nameof(HasLastScan), nameof(HeroStatusText), nameof(HeroTitle), nameof(HeroSummary), nameof(HealthScore), nameof(HealthLabel), nameof(HealthSub), nameof(HealthCaption),
+            nameof(LastScanDateText), nameof(LastScanSummary), nameof(ScanRunningTitle), nameof(ScanRunningSubtitle), nameof(StatusText), nameof(StatusIsWarn), nameof(NavStatusBrush),
+            nameof(Found), nameof(Neutralized), nameof(Suspicious), nameof(Skipped), nameof(FoundText), nameof(NeutralizedText), nameof(SuspiciousText), nameof(SkippedText),
+            nameof(FilterAllLabel), nameof(FilterThreatsLabel), nameof(FilterSuspiciousLabel), nameof(FilterSkippedLabel), nameof(ResultCountText),
+            nameof(HasResults), nameof(ShowResultsEmpty), nameof(ShowNoFilteredResults), nameof(ResultsSummary), nameof(ResultsEyebrow), nameof(ResultsEmptyTitle), nameof(ResultsEmptyText),
+            nameof(HasRebootPending), nameof(ShowRebootBanner), nameof(ShowStoppedBanner));
     }
 
+    // ===== Engine event handlers (already marshalled to UI thread by adapter) =====
     private void OnEngineProgress(object? sender, EngineProgressEventArgs e)
     {
         var stage = ScanStages.FirstOrDefault(s => s.Id == e.StageId);
@@ -531,80 +564,101 @@ public sealed class MainViewModel : ObservableObject
             if (e.Status == EngineStageStatus.Active)
             {
                 stage.Progress = e.StagePercent;
-                stage.Note = e.CurrentItem;
-                CurrentStageLabel = $"{e.StageNumber}/{e.StageCount} · {stage.Name}";
-                CurrentItem = e.CurrentItem;
-                _processedCount++;
-                OnPropertyChanged(nameof(ProcessedText));
+                if (!string.IsNullOrEmpty(e.CurrentItem)) stage.Note = e.CurrentItem;
+                if (e.IsStageStart || !string.IsNullOrEmpty(e.CurrentItem))
+                    CurrentStageLabel = $"{e.StageNumber}/{e.StageCount} · {stage.Name}";
             }
             else if (e.Status == EngineStageStatus.Done)
             {
                 stage.Progress = 100;
             }
+            else if (e.Status == EngineStageStatus.Stopped)
+            {
+                stage.Progress = e.StagePercent;
+            }
+        }
+        if (!string.IsNullOrEmpty(e.CurrentItem))
+        {
+            CurrentItem = e.CurrentItem;
+            _processedCount++;
+            OnPropertyChanged(nameof(ProcessedText));
         }
         ScanProgress = e.OverallPercent;
         ElapsedText = FormatElapsed(_scanWatch.Elapsed);
     }
 
-    private void OnEngineLog(object? sender, EngineLogEventArgs e) => AddLogLine(e.Text);
-
-    private void OnEngineDiscovery(object? sender, EngineDiscoveryEventArgs e)
+    private void OnEngineLog(object? sender, EngineLogEventArgs e)
     {
-        if (!_discovered.Contains(e.Result.Id)) _discovered.Add(e.Result.Id);
-        UpdateCountersAndResults();
-        RaiseAll(nameof(FoundText), nameof(NeutralizedText), nameof(SuspiciousText), nameof(SkippedText));
+        AddLogLine(e.Text, e.Tone);
+    }
+
+    private void OnEngineDiscovery(object? sender, EngineResult result)
+    {
+        if (!_lastResults.Any(r => r.Id == result.Id)) _lastResults.Add(result);
+    }
+
+    private void OnEngineCounters(object? sender, EngineCountersEventArgs e)
+    {
+        Found = e.Found;
+        Neutralized = e.Neutralized;
+        Suspicious = e.Suspicious;
+        Skipped = e.Skipped;
+    }
+
+    private void OnEngineReviewRequested(object? sender, EngineReviewEventArgs e)
+    {
+        ReviewItems.Clear();
+        foreach (var item in e.Items)
+            ReviewItems.Add(new ReviewItemVm(item, OnReviewChoiceChanged));
+        _suppressBulk = true;
+        SelectedBulkAction = ReviewItemVm.Placeholder;
+        _suppressBulk = false;
+        _isReviewActive = true;
+        _currentPage = "review";
+        RaisePageFlags();
+        RaiseAll(nameof(IsReviewActive), nameof(IsReviewLocked), nameof(ReviewCountText), nameof(ReviewNavBadge), nameof(CanApplyReview),
+            nameof(ScanRunningTitle), nameof(StatusText), nameof(StatusIsWarn), nameof(NavStatusBrush));
+        (ApplyReviewCommand as RelayCommand)?.RaiseCanExecuteChanged();
     }
 
     private void OnEngineCompleted(object? sender, EngineCompletedEventArgs e)
     {
         _scanWatch.Stop();
+        _scanTimer.Stop();
         ElapsedText = FormatElapsed(_scanWatch.Elapsed);
+        _isScanRunning = false;
         IsScanRunning = false;
+        _isReviewActive = false;
+        ReviewItems.Clear();
+        _suppressBulk = true;
+        SelectedBulkAction = ReviewItemVm.Placeholder;
+        _suppressBulk = false;
+
+        _hasLastScan = true;
+        _lastScanTime = DateTime.Now;
+        _lastResults.Clear();
+        _lastResults.AddRange(e.Results);
+        RebuildResultRows();
+        RecomputeHealth();
+        IsScanStopped = e.Stopped;
+        _currentPage = e.Stopped ? "scan" : "results";
+        RaisePageFlags();
+        RaiseAll(nameof(IsReviewActive), nameof(IsReviewLocked), nameof(ReviewCountText), nameof(ReviewNavBadge),
+            nameof(HasLastScan), nameof(HeroStatusText), nameof(HeroTitle), nameof(HeroSummary), nameof(HealthScore), nameof(HealthLabel), nameof(HealthSub), nameof(HealthCaption),
+            nameof(LastScanDateText), nameof(LastScanSummary), nameof(ScanRunningTitle), nameof(ScanRunningSubtitle),
+            nameof(StatusText), nameof(StatusIsWarn), nameof(NavStatusBrush),
+            nameof(ResultsSummary), nameof(ResultsEyebrow), nameof(HasResults), nameof(ShowResultsEmpty), nameof(ShowNoFilteredResults),
+            nameof(ResultsEmptyTitle), nameof(ResultsEmptyText), nameof(FilterAllLabel), nameof(FilterThreatsLabel),
+            nameof(FilterSuspiciousLabel), nameof(FilterSkippedLabel), nameof(ResultCountText),
+            nameof(FilterIsAll), nameof(FilterIsThreats), nameof(FilterIsSuspicious), nameof(FilterIsSkipped),
+            nameof(HasRebootPending), nameof(ShowRebootBanner), nameof(ShowStoppedBanner));
+        (ApplyReviewCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        ReloadQuarantine();
+
         if (e.Stopped)
-        {
-            var active = ScanStages.FirstOrDefault(s => s.Status == EngineStageStatus.Active);
-            if (active != null) active.Status = EngineStageStatus.Stopped;
-            AddLogLine("[!] Проверка остановлена пользователем");
-            IsScanStopped = true;
-            UpdateCountersAndResults();
-            ShowToast("Проверка остановлена. Найденные объекты сохранены.", warn: true);
-            return;
-        }
-
-        _scanProgress = 100;
-        OnPropertyChanged(nameof(ScanProgress));
-        OnPropertyChanged(nameof(ScanProgressPercentText));
-
-        var unknown = _discovered.Select(id => AppData.FindResult(id)).Where(r => r is { Unknown: true }).Select(r => r!).ToList();
-        if (unknown.Count > 0 && !_autoAccept)
-        {
-            ReviewItems.Clear();
-            foreach (var def in unknown)
-                ReviewItems.Add(new ReviewItemVm(def, OnReviewChoiceChanged));
-            _suppressBulk = true;
-            SelectedBulkAction = ReviewItemVm.Placeholder;
-            _suppressBulk = false;
-            _isReviewActive = true;
-            AddLogLine($"[!] Неизвестных объектов: {unknown.Count}. Требуется решение пользователя");
-            _currentPage = "review";
-            RaiseAll(nameof(IsScanPage), nameof(IsResultsPage), nameof(IsQuarantinePage), nameof(IsSettingsPage), nameof(IsAboutPage), nameof(IsReviewPage));
-            RaiseAll(nameof(IsReviewActive), nameof(IsReviewLocked), nameof(ReviewCountText), nameof(ReviewNavBadge), nameof(CanApplyReview), nameof(StatusText), nameof(StatusIsWarn), nameof(NavStatusBrush));
-            (ApplyReviewCommand as RelayCommand)?.RaiseCanExecuteChanged();
-        }
+            ShowToast("Проверка остановлена. Найденные объекты сохранены в результатах.", warn: true);
         else
-        {
-            if (unknown.Count > 0 && _autoAccept)
-                foreach (var def in unknown) _reviewed[def.Id] = def.Recommended;
-            AddLogLine($"[i] Проверка завершена. Найдено объектов: {_discovered.Count}");
-            _isReviewActive = false;
-            _hasLastScan = true;
-            UpdateCountersAndResults();
-            _currentPage = "results";
-            RaiseAll(nameof(IsScanPage), nameof(IsResultsPage), nameof(IsQuarantinePage), nameof(IsSettingsPage), nameof(IsAboutPage), nameof(IsReviewPage));
-            RaiseAll(nameof(IsReviewActive), nameof(IsReviewLocked), nameof(StatusText), nameof(StatusIsWarn), nameof(NavStatusBrush));
-            RaiseAll(nameof(FilterAllLabel), nameof(FilterThreatsLabel), nameof(FilterSuspiciousLabel), nameof(FilterSkippedLabel), nameof(ResultsSummary), nameof(ResultsEyebrow));
-            (ApplyReviewCommand as RelayCommand)?.RaiseCanExecuteChanged();
-        }
+            AddLogLine($"[i] Проверка завершена. Найдено объектов: {_found}, обезврежено: {_neutralized}", "info");
     }
 
     private string FormatElapsed(TimeSpan t)
@@ -613,109 +667,40 @@ public sealed class MainViewModel : ObservableObject
         return $"{s / 60:00}:{s % 60:00}";
     }
 
-    private void AddLogLine(string text)
+    private void AddLogLine(string text, string? tone = null)
     {
-        string tone = text.StartsWith("[!!!]") ? "danger"
+        if (string.IsNullOrWhiteSpace(text)) return;
+        string t = tone ?? (text.StartsWith("[!!!]") ? "danger"
             : text.StartsWith("[!!]") ? "warn"
             : text.StartsWith("[+]") ? "ok"
             : text.StartsWith("[!") ? "warn"
-            : "info";
-        AppendLogEntry(new LogEntryVm { Time = DateTime.Now.ToString("HH:mm:ss"), Text = text, Tone = tone });
-    }
-
-    private void AppendLogEntry(LogEntryVm entry)
-    {
+            : "info");
+        var entry = new LogEntryVm { Time = DateTime.Now.ToString("HH:mm:ss"), Text = text, Tone = t };
         LogEntries.Add(entry);
-        while (LogEntries.Count > 240) LogEntries.RemoveAt(0);
+        while (LogEntries.Count > 300) LogEntries.RemoveAt(0);
         LogTail.Add(entry);
         while (LogTail.Count > 17) LogTail.RemoveAt(0);
     }
 
-    private List<LogEntryVm> BuildInitialLog()
+    // ===== Results & counters =====
+    private void RecomputeHealth()
     {
-        var lines = new List<string>
-        {
-            "MinerSearch v1.5.0.0",
-            "Проверка прав администратора: выполнена",
-            "Загрузка баз сигнатур: 2 148 320 записей",
-            "Запуск быстрой проверки",
-        };
-        for (int i = 0; i < AppData.Stages.Length; i++)
-        {
-            var stage = AppData.Stages[i];
-            lines.Add($"Этап {i + 1}/{AppData.Stages.Length}: {stage.Name}");
-            foreach (var r in AppData.Results.Where(r => r.Stage == stage.Id && !r.Unknown))
-                lines.AddRange(r.Log);
-        }
-        lines.Add("Скан завершён: найдено 9, обезврежено 6, подозрений 2, пропущено 1");
-
-        var result = new List<LogEntryVm>();
-        var start = new DateTime(2024, 5, 15, 9, 42, 11);
-        for (int i = 0; i < lines.Count; i++)
-        {
-            string text = lines[i];
-            string tone = text.StartsWith("[!!!]") ? "danger"
-                : text.StartsWith("[!!]") ? "warn"
-                : text.StartsWith("[+]") ? "ok"
-                : text.StartsWith("[!") ? "warn"
-                : "info";
-            result.Add(new LogEntryVm { Time = start.AddSeconds(i * 0.9).ToString("HH:mm:ss"), Text = text, Tone = tone });
-        }
-        return result;
+        bool rebootPending = !_rebootDone && _effectiveResults.Any(r => r.Def.Reboot);
+        HealthScore = _hasLastScan ? Math.Max(0, 100 - Skipped * 5 - Suspicious * 3 - (rebootPending ? 3 : 0)) : 0;
     }
 
-    // ===== Results & counters =====
-    private void UpdateCountersAndResults()
+    private void RebuildResultRows()
     {
-        var effective = new List<ResultVm>();
-        foreach (var id in _discovered)
-        {
-            var def = AppData.FindResult(id);
-            if (def == null) continue;
-            if (def.Unknown)
-            {
-                if (_reviewed.TryGetValue(def.Id, out var actionValue))
-                {
-                    var act = AppData.ReviewActions.FirstOrDefault(a => a.Value == actionValue) ?? AppData.ReviewActions[^1];
-                    var actionLabel = actionValue switch
-                    {
-                        "quarantine" => "В карантине",
-                        "delete" => "Удалён",
-                        "terminate" => "Процесс завершён",
-                        "disable" => "Отключена",
-                        _ => "Пропущен",
-                    };
-                    var vm = new ResultVm(def, actionLabel, act.Outcome);
-                    vm.SetRebootDone(_rebootDone);
-                    effective.Add(vm);
-                }
-            }
-            else
-            {
-                var vm = new ResultVm(def, def.Action, def.Outcome);
-                vm.SetRebootDone(_rebootDone);
-                effective.Add(vm);
-            }
-        }
         _effectiveResults.Clear();
-        _effectiveResults.AddRange(effective);
-
-        Found = _discovered.Count;
-        Neutralized = effective.Count(r => r.Outcome == "neutralized");
-        Suspicious = effective.Count(r => r.Outcome == "suspicious");
-        Skipped = effective.Count(r => r.Outcome == "skipped");
-        bool rebootPending = !_rebootDone && effective.Any(r => r.Def.Reboot);
-        HealthScore = _hasLastScan ? Math.Max(0, 100 - Skipped * 5 - Suspicious * 3 - (rebootPending ? 3 : 0)) : 0;
-
+        foreach (var def in _lastResults)
+        {
+            string outcome = def.Outcome;
+            if (outcome != "suspicious" && outcome != "skipped") outcome = "neutralized";
+            var vm = new ResultVm(def, string.IsNullOrEmpty(def.Action) ? "—" : def.Action, outcome);
+            vm.SetRebootDone(_rebootDone);
+            _effectiveResults.Add(vm);
+        }
         ApplyFilter();
-        RaiseAll(nameof(Found), nameof(Neutralized), nameof(Suspicious), nameof(Skipped),
-            nameof(FoundText), nameof(NeutralizedText), nameof(SuspiciousText), nameof(SkippedText),
-            nameof(HealthScore), nameof(HealthLabel), nameof(HealthSub), nameof(HealthCaption), nameof(HeroTitle), nameof(HeroSummary),
-            nameof(HasLastScan), nameof(HeroStatusText), nameof(LastScanDateText), nameof(LastScanSummary),
-            nameof(HasRebootPending), nameof(ShowRebootBanner), nameof(StatusText), nameof(StatusIsWarn), nameof(NavStatusBrush),
-            nameof(ResultsSummary), nameof(ResultsEyebrow), nameof(HasResults), nameof(ShowResultsEmpty), nameof(ResultsEmptyTitle), nameof(ResultsEmptyText),
-            nameof(FilterAllLabel), nameof(FilterThreatsLabel), nameof(FilterSuspiciousLabel), nameof(FilterSkippedLabel), nameof(ResultCountText),
-            nameof(ShowStoppedBanner));
     }
 
     private void ApplyFilter()
@@ -731,7 +716,9 @@ public sealed class MainViewModel : ObservableObject
         Results.Clear();
         foreach (var r in query) Results.Add(r);
         RaiseAll(nameof(FilterIsAll), nameof(FilterIsThreats), nameof(FilterIsSuspicious), nameof(FilterIsSkipped),
-            nameof(ResultCountText), nameof(ShowResultsEmpty), nameof(HasResults), nameof(ShowNoFilteredResults));
+            nameof(ResultCountText), nameof(ShowResultsEmpty), nameof(HasResults), nameof(ShowNoFilteredResults),
+            nameof(FilterAllLabel), nameof(FilterThreatsLabel), nameof(FilterSuspiciousLabel), nameof(FilterSkippedLabel),
+            nameof(HasRebootPending), nameof(ShowRebootBanner), nameof(StatusText), nameof(StatusIsWarn), nameof(NavStatusBrush));
     }
 
     private void SetFilter(string filter)
@@ -765,7 +752,9 @@ public sealed class MainViewModel : ObservableObject
     public string ResultsEmptyText => _hasLastScan
         ? "Система выглядит чистой. При желании запустите полную проверку с глубоким сканированием дисков."
         : "Запустите быструю или полную проверку, чтобы увидеть здесь список найденных объектов.";
-    public string ResultsEyebrow => _hasLastScan ? $"Последняя проверка · {ModeLabel(_mode)} · 15.05.2024 09:42" : "Проверка ещё не выполнялась";
+    public string ResultsEyebrow => _hasLastScan
+        ? $"Последняя проверка · {ModeLabel(_mode)} · {(_lastScanTime.HasValue ? _lastScanTime.Value.ToString("dd.MM.yyyy HH:mm") : "")}"
+        : "Проверка ещё не выполнялась";
     public string ResultsSummary => _effectiveResults.Count == 0
         ? "Объектов не найдено."
         : $"Найдено {Found} объектов: {Neutralized} обезврежено, {Suspicious} подозрительных, {Skipped} пропущено.";
@@ -776,7 +765,6 @@ public sealed class MainViewModel : ObservableObject
     public ICommand RequestRebootCommand { get; }
 
     // ===== Review =====
-    public ObservableCollection<ReviewItemVm> ReviewList => ReviewItems;
     public string ReviewCountText
     {
         get
@@ -813,41 +801,39 @@ public sealed class MainViewModel : ObservableObject
 
     private void ApplyReview(string kind)
     {
-        var defs = ReviewItems.Select(r => r.Def).ToList();
-        if (defs.Count == 0) return;
+        if (ReviewItems.Count == 0) return;
         var decisions = new Dictionary<string, string>();
         if (kind == "recommended")
         {
-            foreach (var d in defs) decisions[d.Id] = d.Recommended;
+            foreach (var item in ReviewItems) decisions[item.Id] = item.Item.Recommended;
         }
         else if (kind == "skipall")
         {
-            foreach (var d in defs) decisions[d.Id] = "skip";
+            foreach (var item in ReviewItems) decisions[item.Id] = "skip";
         }
         else
         {
             if (!CanApplyReview) { ShowToast("Выберите действие для каждого объекта", warn: true); return; }
             foreach (var item in ReviewItems) decisions[item.Id] = item.SelectedActionValue;
         }
-        foreach (var kv in decisions) _reviewed[kv.Key] = kv.Value;
+
         _isReviewActive = false;
+        _engine.SubmitReview(decisions);
         ReviewItems.Clear();
         _suppressBulk = true;
         SelectedBulkAction = ReviewItemVm.Placeholder;
         _suppressBulk = false;
-        AddLogLine($"[+] Решения по неизвестным объектам применены ({defs.Count})");
-        _hasLastScan = true;
-        UpdateCountersAndResults();
-        _currentPage = "results";
-        RaiseAll(nameof(IsScanPage), nameof(IsResultsPage), nameof(IsQuarantinePage), nameof(IsSettingsPage), nameof(IsAboutPage), nameof(IsReviewPage));
-        RaiseAll(nameof(IsReviewActive), nameof(IsReviewLocked), nameof(ReviewNavBadge), nameof(StatusText), nameof(StatusIsWarn), nameof(NavStatusBrush));
+        _currentPage = "scan";
+        RaisePageFlags();
+        RaiseAll(nameof(IsReviewActive), nameof(IsReviewLocked), nameof(ReviewNavBadge), nameof(ReviewCountText), nameof(CanApplyReview),
+            nameof(StatusText), nameof(StatusIsWarn), nameof(NavStatusBrush), nameof(ScanRunningTitle));
         (ApplyReviewCommand as RelayCommand)?.RaiseCanExecuteChanged();
         if (kind == "recommended") ShowToast("Применены рекомендуемые действия");
         else if (kind == "skipall") ShowToast("Все неизвестные объекты пропущены");
         else ShowToast("Выбранные действия применены");
     }
 
-    // ===== Quarantine =====
+    // ===== Quarantine (real QuarantineManager) =====
     public int QuarantineCount => QuarantineItems.Count;
     public bool HasQuarantine => QuarantineItems.Count > 0;
     public bool IsQuarantineEmpty => QuarantineItems.Count == 0;
@@ -876,6 +862,16 @@ public sealed class MainViewModel : ObservableObject
     public ICommand DeleteSelectedCommand { get; }
     public ICommand RefreshQuarantineCommand { get; }
 
+    private void ReloadQuarantine()
+    {
+        _suppressQuarantineSync = true;
+        QuarantineItems.Clear();
+        foreach (var item in _engine.GetQuarantineItems())
+            QuarantineItems.Add(new QuarantineItemVm(item, qv => RestoreItems(new[] { qv }), qv => RequestDelete(new[] { qv }), OnQuarantineSelectionChanged));
+        _suppressQuarantineSync = false;
+        UpdateQuarantineMeta();
+    }
+
     private void ToggleQuarantineAll()
     {
         AllQuarantineSelected = !AllQuarantineSelected;
@@ -899,14 +895,31 @@ public sealed class MainViewModel : ObservableObject
     {
         var list = items.ToList();
         if (list.Count == 0) return;
+        int restored = 0;
+        string lastError = "";
         foreach (var q in list)
         {
-            QuarantineItems.Remove(q);
-            q.IsSelected = false;
+            if (_engine.RestoreQuarantineItem(q.Item, out string error))
+            {
+                QuarantineItems.Remove(q);
+                q.IsSelected = false;
+                restored++;
+            }
+            else
+            {
+                lastError = error;
+            }
         }
         UpdateQuarantineMeta();
-        if (list.Count == 1) ShowToast($"Объект восстановлен: {list[0].Title}");
-        else ShowToast($"Восстановлено объектов: {list.Count}");
+        if (restored > 0)
+        {
+            if (restored == 1) ShowToast($"Объект восстановлен: {list[0].Title}");
+            else ShowToast($"Восстановлено объектов: {restored}");
+        }
+        else
+        {
+            ShowToast(string.IsNullOrEmpty(lastError) ? "Не удалось восстановить объект" : lastError, warn: true);
+        }
     }
 
     private void RestoreSelected()
@@ -921,7 +934,7 @@ public sealed class MainViewModel : ObservableObject
         _pendingDeleteIds.Clear();
         _pendingDeleteIds.AddRange(list.Select(q => q.Id));
         DeleteModalText = list.Count == 1
-            ? $"Выбран 1 объект. Удалённые из карантина объекты восстановить не получится."
+            ? "Выбран 1 объект. Удалённые из карантина объекты восстановить не получится."
             : $"Выбрано объектов: {list.Count}. Удалённые из карантина объекты восстановить не получится.";
         IsDeleteModalOpen = true;
     }
@@ -929,11 +942,24 @@ public sealed class MainViewModel : ObservableObject
     private void ConfirmDelete()
     {
         var removed = QuarantineItems.Where(q => _pendingDeleteIds.Contains(q.Id)).ToList();
-        foreach (var q in removed) QuarantineItems.Remove(q);
+        int deleted = 0;
+        string lastError = "";
+        foreach (var q in removed)
+        {
+            if (_engine.DeleteQuarantineItem(q.Item, out string error))
+            {
+                QuarantineItems.Remove(q);
+                deleted++;
+            }
+            else lastError = error;
+        }
         _pendingDeleteIds.Clear();
         IsDeleteModalOpen = false;
         UpdateQuarantineMeta();
-        ShowToast(removed.Count == 1 ? "Объект удалён из карантина безвозвратно" : $"Удалено объектов из карантина: {removed.Count}");
+        if (deleted > 0)
+            ShowToast(removed.Count == 1 ? "Объект удалён из карантина безвозвратно" : $"Удалено объектов из карантина: {deleted}");
+        else
+            ShowToast(string.IsNullOrEmpty(lastError) ? "Не удалось удалить объект из карантина" : lastError, warn: true);
     }
 
     // ===== About =====

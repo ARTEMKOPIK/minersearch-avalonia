@@ -1,0 +1,67 @@
+using System;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+
+namespace Win32Wrapper
+{
+    public static class NativeFileOperations
+    {
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool MoveFileExW(string lpExistingFileName, string lpNewFileName, uint dwFlags);
+
+        private const uint MOVEFILE_DELAY_UNTIL_REBOOT = 0x4;
+
+        public static bool DeleteFileWithRetry(string path, int maxRetries = 3)
+        {
+            for (int i = 0; i < maxRetries; i++)
+            {
+                try
+                {
+                    Native.SetFileAttributes(path, FileAttributes.Normal);
+
+                    if (Native.DeleteFile(path))
+                    {
+                        return true;
+                    }
+                    
+                    int lastError = Marshal.GetLastWin32Error();
+                    if (lastError == 2) // ERROR_FILE_NOT_FOUND
+                    {
+                        return true;
+                    }
+
+                    if (i < maxRetries - 1)
+                    {
+                        System.Threading.Thread.Sleep(100 * (i + 1));
+                    }
+                }
+                catch (Exception ex) when (!(ex is Win32Exception))
+                {
+                    // Логировать, но продолжить попытки
+                    // Логирование выполняется на стороне вызывающего кода
+                    
+                    if (i < maxRetries - 1)
+                    {
+                        System.Threading.Thread.Sleep(100 * (i + 1));
+                    }
+                }
+            }
+            
+            return false;
+        }
+
+        public static bool ScheduleDeleteOnReboot(string path)
+        {
+            try
+            {
+                return MoveFileExW(path, null, MOVEFILE_DELAY_UNTIL_REBOOT);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
+}
