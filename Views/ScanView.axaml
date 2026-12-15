@@ -1,0 +1,369 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:MinerSearch.Avalonia.Controls"
+             x:Class="MinerSearch.Avalonia.Views.ScanView">
+  <Grid>
+    <!-- Dashboard (idle) -->
+    <StackPanel Spacing="16" IsVisible="{Binding IsScanDashboardVisible}">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="eyebrow" Text="ПРОВЕРКА СИСТЕМЫ" />
+          <TextBlock Classes="h1" Text="Сканирование" />
+          <TextBlock Classes="lede" Text="Выберите режим проверки. MinerSearch проверит процессы, реестр, службы, планировщик заданий, сеть и файлы на скрытые майнеры." />
+        </StackPanel>
+        <Border Grid.Column="1" Classes="pill" VerticalAlignment="Top">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <Ellipse Width="7" Height="7" Fill="{Binding NavStatusBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding HeroStatusText}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Hero -->
+      <Border Classes="glass">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="eyebrow" Text="СОСТОЯНИЕ СИСТЕМЫ" />
+            <TextBlock Text="{Binding HeroTitle}" FontSize="26" FontWeight="Bold" LetterSpacing="-0.5" />
+            <TextBlock Classes="lede" Text="{Binding HeroSummary}" />
+            <Grid ColumnDefinitions="*,*,*,*" Margin="0,10,0,0" Width="520" HorizontalAlignment="Left">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="detail-label" Text="НАЙДЕНО" />
+                <TextBlock Text="{Binding FoundText}" FontSize="22" FontWeight="Bold" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Classes="detail-label" Text="ОБЕЗВРЕЖЕНО" />
+                <TextBlock Text="{Binding NeutralizedText}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource OkBrush}" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Spacing="2">
+                <TextBlock Classes="detail-label" Text="ПОДОЗРЕНИЯ" />
+                <TextBlock Text="{Binding SuspiciousText}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource WarnBrush}" />
+              </StackPanel>
+              <StackPanel Grid.Column="3" Spacing="2">
+                <TextBlock Classes="detail-label" Text="ПРОПУЩЕНО" />
+                <TextBlock Text="{Binding SkippedText}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,8,0">
+            <Grid Width="168" Height="168">
+              <controls:RingControl Value="{Binding HealthScore}" StrokeThickness="12"
+                                    StrokeBrush="{DynamicResource AccentBrush}"
+                                    TrackBrush="{DynamicResource TrackBrush}" />
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="0">
+                <TextBlock Text="{Binding HealthLabel}" FontSize="40" FontWeight="Bold" HorizontalAlignment="Center" LetterSpacing="-1" />
+                <TextBlock Text="{Binding HealthSub}" Classes="small" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Grid>
+            <TextBlock Text="{Binding HealthCaption}" Classes="small" HorizontalAlignment="Center" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- Mode cards -->
+      <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+        <Button Classes="mode" Command="{Binding StartQuickCommand}">
+          <Grid RowDefinitions="Auto,*,Auto">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Border Width="38" Height="38" CornerRadius="12" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                <Path Data="M12 3 L19 6 V11 C19 15.5 16 19 12 21 C8 19 5 15.5 5 11 V6 Z M9 12 L11 14 L15 10" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round" Width="19" Height="19" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <TextBlock Grid.Column="2" Text="Запустить быструю проверку →" Foreground="{DynamicResource AccentBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </Grid>
+            <StackPanel Grid.Row="1" Spacing="4" Margin="0,10,0,0">
+              <TextBlock Classes="h3" Text="Быстрая проверка" />
+              <TextBlock Classes="muted" Text="Все этапы с обычной глубиной. Проверит ключевые области системы за несколько минут." TextWrapping="Wrap" LineHeight="18" />
+            </StackPanel>
+            <TextBlock Grid.Row="2" Classes="small" Text="12 этапов · глубина 8 · ~4 мин" Margin="0,12,0,0" FontFamily="{StaticResource MonoFont}" />
+          </Grid>
+        </Button>
+        <Button Grid.Column="1" Classes="mode" Command="{Binding StartFullCommand}">
+          <Grid RowDefinitions="Auto,*,Auto">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Border Width="38" Height="38" CornerRadius="12" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                <Path Data="M11 4.5 A6.5 6.5 0 1 1 4.5 11 A6.5 6.5 0 0 1 11 4.5 Z M16 16 L20.5 20.5 M8.5 11 L13.5 11 M11 8.5 L11 13.5" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round" Width="19" Height="19" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <TextBlock Grid.Column="2" Text="Запустить полную проверку →" Foreground="{DynamicResource AccentBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </Grid>
+            <StackPanel Grid.Row="1" Spacing="4" Margin="0,10,0,0">
+              <TextBlock Classes="h3" Text="Полная проверка" />
+              <TextBlock Classes="muted" Text="Все локальные диски, глубина 16 и полная проверка файлов по сигнатурам." TextWrapping="Wrap" LineHeight="18" />
+            </StackPanel>
+            <TextBlock Grid.Row="2" Classes="small" Text="12 этапов · все диски · глубина 16 · ~38 мин" Margin="0,12,0,0" FontFamily="{StaticResource MonoFont}" />
+          </Grid>
+        </Button>
+        <Button Grid.Column="2" Classes="mode" Classes.active="{Binding IsSelectiveOpen}" Command="{Binding ToggleSelectiveCommand}">
+          <Grid RowDefinitions="Auto,*,Auto">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Border Width="38" Height="38" CornerRadius="12" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                <Path Data="M12 8 A3.5 3.5 0 1 0 12 15 A3.5 3.5 0 1 0 12 8 Z M12 2.5 V5 M12 19 V21.5 M2.5 12 H5 M19 12 H21.5 M5.3 5.3 L7 7 M17 17 L18.7 18.7 M18.7 5.3 L17 7 M7 17 L5.3 18.7" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.6" StrokeLineCap="Round" Width="19" Height="19" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <TextBlock Grid.Column="2" Text="Настроить выборочную проверку →" Foreground="{DynamicResource AccentBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </Grid>
+            <StackPanel Grid.Row="1" Spacing="4" Margin="0,10,0,0">
+              <TextBlock Classes="h3" Text="Выборочная проверка" />
+              <TextBlock Classes="muted" Text="Выберите отдельные этапы, глубину поиска и папку для сканирования." TextWrapping="Wrap" LineHeight="18" />
+            </StackPanel>
+            <TextBlock Grid.Row="2" Classes="small" Text="12 этапов · настройка вручную" Margin="0,12,0,0" FontFamily="{StaticResource MonoFont}" />
+          </Grid>
+        </Button>
+      </Grid>
+
+      <!-- Selective panel -->
+      <Border Classes="glass" IsVisible="{Binding IsSelectivePanelVisible}">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel>
+              <TextBlock Classes="h2" Text="Выборочная проверка" />
+              <TextBlock Classes="small" Text="Отметьте этапы, глубину и дополнительные параметры." />
+            </StackPanel>
+            <CheckBox Grid.Column="1" Content="Все этапы" IsChecked="{Binding AllStagesSelected, Mode=TwoWay}" VerticalAlignment="Center" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding StageOptions}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid Columns="3" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <CheckBox IsChecked="{Binding IsEnabled, Mode=TwoWay}" Margin="0,0,12,8">
+                  <StackPanel Spacing="1">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" />
+                    <TextBlock Text="{Binding Desc}" Classes="small" TextWrapping="Wrap" />
+                  </StackPanel>
+                </CheckBox>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border Height="1" Background="{DynamicResource BorderBrush}" />
+          <Grid ColumnDefinitions="*,*,*" ColumnSpacing="18">
+            <StackPanel Spacing="6">
+              <TextBlock Text="{Binding DepthText}" FontWeight="SemiBold" FontSize="12" />
+              <Slider Minimum="1" Maximum="16" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding ScanDepth, Mode=TwoWay}" />
+              <TextBlock Classes="small" Text="По умолчанию 8, максимум 16. Влияет на вложенность каталогов." TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="6">
+              <TextBlock Text="Отдельная папка" FontWeight="SemiBold" FontSize="12" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBox Text="{Binding Folder, Mode=TwoWay}" FontFamily="{StaticResource MonoFont}" FontSize="12" />
+                <Button Grid.Column="1" Classes="btn" Content="Обзор" Click="OnBrowseFolder" />
+              </Grid>
+              <TextBlock Classes="small" Text="Используется только при выборочной проверке." />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Spacing="5">
+              <CheckBox Content="Только обнаружение (не лечить)" IsChecked="{Binding ScanOnly, Mode=TwoWay}" />
+              <CheckBox Content="Сканировать все локальные диски" IsChecked="{Binding ScanAllDrives, Mode=TwoWay}" />
+              <CheckBox Content="Удалять задачи с отсутствующим файлом" IsChecked="{Binding RemoveEmptyTasks, Mode=TwoWay}" />
+              <CheckBox Content="Подробный лог" IsChecked="{Binding VerboseLog, Mode=TwoWay}" />
+            </StackPanel>
+          </Grid>
+          <Border Height="1" Background="{DynamicResource BorderBrush}" />
+          <Grid ColumnDefinitions="*,Auto">
+            <Button Classes="btn" Content="Сбросить выбор" Click="OnResetStages" />
+            <Button Grid.Column="1" Classes="btn primary" Content="Начать выборочную проверку" Command="{Binding StartSelectiveCommand}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Bottom row -->
+      <Grid ColumnDefinitions="*,1.25*" ColumnSpacing="14">
+        <Border Classes="glass">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="h2" Text="Последняя проверка" />
+              <TextBlock Grid.Column="1" Classes="small" Text="{Binding LastScanDateText}" />
+            </Grid>
+            <TextBlock Classes="muted" Text="{Binding LastScanSummary}" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
+              <Border Classes="card" Padding="10,8">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="counter-label" Text="НАЙДЕНО" FontSize="10" />
+                  <TextBlock Text="{Binding FoundText}" FontSize="21" FontWeight="Bold" />
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="1" Classes="card" Padding="10,8">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="counter-label" Text="ОБЕЗВРЕЖЕНО" FontSize="10" />
+                  <TextBlock Text="{Binding NeutralizedText}" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource OkBrush}" />
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="2" Classes="card" Padding="10,8">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="counter-label" Text="ПОДОЗРЕНИЯ" FontSize="10" />
+                  <TextBlock Text="{Binding SuspiciousText}" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource WarnBrush}" />
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="3" Classes="card" Padding="10,8">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="counter-label" Text="ПРОПУЩЕНО" FontSize="10" />
+                  <TextBlock Text="{Binding SkippedText}" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}" />
+                </StackPanel>
+              </Border>
+            </Grid>
+            <Button Classes="btn primary" Content="Открыть результаты" Command="{Binding OpenResultsCommand}" HorizontalAlignment="Left" IsVisible="{Binding HasLastScan}" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="1" Classes="glass">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="h2" Text="Журнал" />
+              <Button Grid.Column="1" Classes="link" Content="Открыть полностью" Command="{Binding OpenLogCommand}" />
+            </Grid>
+            <Border Background="{DynamicResource LogBgBrush}" CornerRadius="12" Padding="10" Height="200">
+              <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding LogTail}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <TextBlock Text="{Binding Time}" Classes="log" Foreground="#6B7F98" />
+                        <TextBlock Grid.Column="1" Text="{Binding Text}" Classes="log" Foreground="{Binding Foreground}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Border>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </StackPanel>
+
+    <!-- Running / stopped -->
+    <StackPanel Spacing="16" IsVisible="{Binding IsScanRunningVisible}">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="eyebrow" Text="{Binding ScanHeaderEyebrow}" />
+          <TextBlock Classes="h1" Text="{Binding ScanRunningTitle}" />
+          <TextBlock Classes="lede" Text="{Binding ScanRunningSubtitle}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Classes="btn dangerOutline" Command="{Binding StopScanCommand}" IsVisible="{Binding IsScanRunning}">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <Border Width="9" Height="9" Background="{DynamicResource DangerBrush}" CornerRadius="1" VerticalAlignment="Center" />
+              <TextBlock Text="Остановить проверку" Foreground="{DynamicResource DangerBrush}" />
+            </StackPanel>
+          </Button>
+          <Button Classes="btn" Content="Выбрать другой режим" Command="{Binding ResetIdleCommand}" IsVisible="{Binding IsScanStopped}" />
+          <Button Classes="btn primary" Content="Открыть результаты" Command="{Binding OpenResultsCommand}" IsVisible="{Binding IsScanStopped}" />
+        </StackPanel>
+      </Grid>
+
+      <Grid ColumnDefinitions="1.35*,1*" ColumnSpacing="14">
+        <Border Classes="glass">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="detail-label" Text="ТЕКУЩИЙ ЭТАП" />
+                <TextBlock Text="{Binding CurrentStageLabel}" FontSize="20" FontWeight="Bold" />
+              </StackPanel>
+              <Grid Grid.Column="1" Width="86" Height="86">
+                <controls:RingControl Value="{Binding ScanProgress}" StrokeThickness="8"
+                                      StrokeBrush="{DynamicResource AccentBrush}" TrackBrush="{DynamicResource TrackBrush}" />
+                <TextBlock Text="{Binding ScanProgressPercentText}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Grid>
+            </Grid>
+            <controls:GradientProgress Height="10" Value="{Binding ScanProgress}"
+                                       FillBrush="{DynamicResource ProgressFillBrush}" TrackBrush="{DynamicResource TrackBrush}" />
+            <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="10,8">
+              <StackPanel Spacing="3">
+                <TextBlock Classes="detail-label" Text="ТЕКУЩИЙ ОБЪЕКТ" />
+                <TextBlock Classes="path" Text="{Binding CurrentItem}" />
+              </StackPanel>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="18">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <TextBlock Classes="muted" Text="Прошло:" />
+                <TextBlock Text="{Binding ElapsedText}" FontWeight="SemiBold" FontSize="12" />
+              </StackPanel>
+              <TextBlock Classes="muted" Text="{Binding ProcessedText}" />
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <TextBlock Classes="muted" Text="Найдено:" />
+                <TextBlock Text="{Binding FoundText}" FontWeight="SemiBold" FontSize="12" />
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Grid Grid.Column="1" ColumnDefinitions="*,*" RowDefinitions="*,*" ColumnSpacing="10" RowSpacing="10">
+          <Border Classes="card" Padding="14,12">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="counter-label" Text="НАЙДЕНО" />
+              <TextBlock Classes="counter-value" Text="{Binding FoundText}" />
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="1" Classes="card" Padding="14,12">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="counter-label" Text="ОБЕЗВРЕЖЕНО" />
+              <TextBlock Classes="counter-value" Text="{Binding NeutralizedText}" Foreground="{DynamicResource OkBrush}" />
+            </StackPanel>
+          </Border>
+          <Border Grid.Row="1" Classes="card" Padding="14,12">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="counter-label" Text="ПОДОЗРЕНИЯ" />
+              <TextBlock Classes="counter-value" Text="{Binding SuspiciousText}" Foreground="{DynamicResource WarnBrush}" />
+            </StackPanel>
+          </Border>
+          <Border Grid.Row="1" Grid.Column="1" Classes="card" Padding="14,12">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="counter-label" Text="ПРОПУЩЕНО" />
+              <TextBlock Classes="counter-value" Text="{Binding SkippedText}" Foreground="{DynamicResource MutedBrush}" />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Grid>
+
+      <Grid ColumnDefinitions="1.35*,1*" ColumnSpacing="14">
+        <Border Classes="glass">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="h2" Text="Этапы проверки" />
+              <TextBlock Grid.Column="1" Classes="small" Text="12 этапов" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding ScanStages}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid ColumnDefinitions="34,*,Auto" ColumnSpacing="10" Margin="0,4">
+                    <Grid Width="34" Height="34" VerticalAlignment="Center">
+                      <controls:RingControl Value="{Binding Progress}" StrokeThickness="3.5"
+                                            StrokeBrush="{Binding RingBrush}" TrackBrush="{DynamicResource TrackBrush}" />
+                      <TextBlock Text="{Binding RingLabel}" FontSize="10" FontWeight="SemiBold"
+                                 Foreground="{Binding StatusBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" Foreground="{Binding TextBrush}" />
+                      <TextBlock Text="{Binding Note}" Classes="small" Foreground="{Binding NoteBrush}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{Binding StatusBrush}" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="1" Classes="glass">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="h2" Text="Журнал проверки" />
+              <TextBlock Grid.Column="1" Classes="small" Text="в реальном времени" />
+            </Grid>
+            <Border Background="{DynamicResource LogBgBrush}" CornerRadius="12" Padding="10" Height="330">
+              <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding LogTail}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <TextBlock Text="{Binding Time}" Classes="log" Foreground="#6B7F98" />
+                        <TextBlock Grid.Column="1" Text="{Binding Text}" Classes="log" Foreground="{Binding Foreground}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Border>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </StackPanel>
+  </Grid>
+</UserControl>

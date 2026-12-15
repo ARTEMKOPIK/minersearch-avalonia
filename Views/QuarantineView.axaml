@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MinerSearch.Avalonia.Views.QuarantineView">
+  <StackPanel Spacing="16">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="eyebrow" Text="ИЗОЛИРОВАННОЕ ХРАНИЛИЩЕ" />
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Classes="h1" Text="Карантин" />
+          <Border Classes="pill" VerticalAlignment="Center">
+            <TextBlock Text="{Binding QuarantineCountText}" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" />
+          </Border>
+        </StackPanel>
+        <TextBlock Classes="lede" Text="Файлы, задачи, службы и записи реестра, помещённые в карантин. Объект можно восстановить в исходное место или удалить безвозвратно." />
+      </StackPanel>
+      <Button Grid.Column="1" Classes="btn" Content="Обновить" Command="{Binding RefreshQuarantineCommand}" VerticalAlignment="Top" />
+    </Grid>
+
+    <Border Classes="glass" Padding="40" IsVisible="{Binding IsQuarantineEmpty}">
+      <StackPanel Spacing="10" HorizontalAlignment="Center" MaxWidth="520">
+        <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" HorizontalAlignment="Center">
+          <Path Data="M4 10 H20 V20 H4 Z M8 10 V7 A4 4 0 0 1 16 7 V10 M12 14 V16.5" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round" Width="24" Height="24" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <TextBlock Text="Карантин пуст" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center" />
+        <TextBlock Classes="lede" Text="Все объекты восстановлены или удалены. Новые объекты появятся здесь после проверки и решения по неизвестным угрозам." TextAlignment="Center" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="glass" Padding="0" IsVisible="{Binding HasQuarantine}">
+      <StackPanel>
+        <Grid ColumnDefinitions="*,Auto" Margin="14,10">
+          <CheckBox Content="Выбрать все" IsChecked="{Binding AllQuarantineSelected, Mode=TwoWay}" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <Button Classes="btn" Content="Восстановить выбранные" Command="{Binding RestoreSelectedCommand}" />
+            <Button Classes="btn dangerOutline" Content="Удалить выбранные" Command="{Binding DeleteSelectedCommand}" />
+            <TextBlock Classes="small" Text="{Binding SelectedQuarantineText}" VerticalAlignment="Center" Margin="4,0,0,0" />
+          </StackPanel>
+        </Grid>
+        <Border Height="1" Background="{DynamicResource BorderBrush}" />
+        <Grid ColumnDefinitions="40,90,*,80,140,150,150" Margin="14,9">
+          <TextBlock Grid.Column="1" Classes="detail-label" Text="ТИП" />
+          <TextBlock Grid.Column="2" Classes="detail-label" Text="ОБЪЕКТ" />
+          <TextBlock Grid.Column="3" Classes="detail-label" Text="РАЗМЕР" />
+          <TextBlock Grid.Column="4" Classes="detail-label" Text="ДАТА" />
+          <TextBlock Grid.Column="5" Classes="detail-label" Text="УГРОЗА" />
+          <TextBlock Grid.Column="6" Classes="detail-label" Text="ДЕЙСТВИЯ" />
+        </Grid>
+        <ItemsControl ItemsSource="{Binding QuarantineItems}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Background="{Binding RowBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,10">
+                <Grid ColumnDefinitions="40,90,*,80,140,150,150">
+                  <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" />
+                  <Border Grid.Column="1" Classes="badge" Background="{DynamicResource Surface2Brush}" BorderBrush="{Binding KindBorder}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,2,0,0">
+                    <TextBlock Text="{Binding Kind}" Foreground="{Binding KindForeground}" FontSize="11" FontWeight="SemiBold" />
+                  </Border>
+                  <StackPanel Grid.Column="2" Spacing="2" Margin="0,0,12,0">
+                    <TextBlock Text="{Binding Title}" Foreground="{Binding TitleBrush}" FontWeight="SemiBold" FontSize="12.5" TextWrapping="Wrap" />
+                    <TextBlock Classes="path" Text="{Binding Path}" Foreground="{Binding PathBrush}" FontSize="11.5" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="3" Text="{Binding Size}" Foreground="{Binding TextBrush}" FontSize="12" />
+                  <TextBlock Grid.Column="4" Text="{Binding Date}" Foreground="{Binding TextBrush}" FontSize="12" />
+                  <TextBlock Grid.Column="5" Text="{Binding Threat}" Foreground="{Binding TextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,8,0" />
+                  <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="12" VerticalAlignment="Top">
+                    <Button Classes="link" Content="Восстановить" Foreground="{Binding LinkBrush}" Command="{Binding RestoreCommand}" />
+                    <Button Classes="link danger" Content="Удалить" Foreground="{Binding DangerBrush}" Command="{Binding DeleteCommand}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

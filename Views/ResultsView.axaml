@@ -1,0 +1,127 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MinerSearch.Avalonia.Views.ResultsView">
+  <StackPanel Spacing="16">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="eyebrow" Text="{Binding ResultsEyebrow}" />
+        <TextBlock Classes="h1" Text="Результаты проверки" />
+        <TextBlock Classes="lede" Text="{Binding ResultsSummary}" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+        <Button Classes="btn" Content="Открыть лог" Command="{Binding OpenLogCommand}" />
+        <Button Classes="btn" Content="Папка логов" Command="{Binding LogsFolderCommand}" />
+        <Button Classes="btn" Content="Карантин" Command="{Binding GoQuarantineCommand}" />
+        <Button Classes="btn danger" Command="{Binding RequestRebootCommand}" IsVisible="{Binding ShowRebootBanner}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Path Data="M12 3 V12 M7.5 6.5 A7 7 0 1 0 16.5 6.5" Stroke="White" StrokeThickness="1.8" StrokeLineCap="Round" Width="15" Height="15" Stretch="Uniform" />
+            <TextBlock Text="Перезагрузить" Foreground="White" FontWeight="SemiBold" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Grid>
+
+    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource WarnBrush}" BorderThickness="1" CornerRadius="12" Padding="12,10" IsVisible="{Binding ShowStoppedBanner}">
+      <TextBlock Text="Проверка была остановлена досрочно. Показаны только объекты, найденные до остановки." TextWrapping="Wrap" />
+    </Border>
+
+    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DangerBrush}" BorderThickness="1" CornerRadius="12" Padding="12,10" IsVisible="{Binding ShowRebootBanner}">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <Path Data="M12 3 V12 M7.5 6.5 A7 7 0 1 0 16.5 6.5" Stroke="{DynamicResource DangerBrush}" StrokeThickness="1.8" StrokeLineCap="Round" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" />
+        <TextBlock Text="Требуется перезагрузка. Часть объектов будет удалена при следующем запуске Windows." TextWrapping="Wrap" VerticalAlignment="Center" />
+      </StackPanel>
+    </Border>
+
+    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+      <Border Classes="card">
+        <StackPanel Spacing="3">
+          <TextBlock Classes="counter-label" Text="НАЙДЕНО" />
+          <TextBlock Classes="counter-value" Text="{Binding FoundText}" />
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="1" Classes="card">
+        <StackPanel Spacing="3">
+          <TextBlock Classes="counter-label" Text="ОБЕЗВРЕЖЕНО" />
+          <TextBlock Classes="counter-value" Text="{Binding NeutralizedText}" Foreground="{DynamicResource OkBrush}" />
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="2" Classes="card">
+        <StackPanel Spacing="3">
+          <TextBlock Classes="counter-label" Text="ПОДОЗРЕНИЯ" />
+          <TextBlock Classes="counter-value" Text="{Binding SuspiciousText}" Foreground="{DynamicResource WarnBrush}" />
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="3" Classes="card">
+        <StackPanel Spacing="3">
+          <TextBlock Classes="counter-label" Text="ПРОПУЩЕНО" />
+          <TextBlock Classes="counter-value" Text="{Binding SkippedText}" Foreground="{DynamicResource MutedBrush}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Empty state -->
+    <Border Classes="glass" Padding="40" IsVisible="{Binding ShowResultsEmpty}">
+      <StackPanel Spacing="10" HorizontalAlignment="Center" MaxWidth="520">
+        <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" HorizontalAlignment="Center">
+          <Path Data="M12 3 L19 6 V11 C19 15.5 16 19 12 21 C8 19 5 15.5 5 11 V6 Z M9 12 L11 14 L15 10" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round" Width="24" Height="24" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <TextBlock Text="{Binding ResultsEmptyTitle}" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding ResultsEmptyText}" Classes="lede" TextAlignment="Center" HorizontalAlignment="Center" />
+        <Button Classes="btn primary" Content="Перейти к сканированию" Command="{Binding GoScanCommand}" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Border>
+
+    <!-- Results table -->
+    <Border Classes="glass" Padding="0" IsVisible="{Binding HasResults}">
+      <StackPanel>
+        <Grid ColumnDefinitions="*,Auto" Margin="14,10">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Button Classes="chip" Classes.active="{Binding FilterIsAll}" Command="{Binding SetFilterAllCommand}" Content="{Binding FilterAllLabel}" />
+            <Button Classes="chip" Classes.active="{Binding FilterIsThreats}" Command="{Binding SetFilterThreatsCommand}" Content="{Binding FilterThreatsLabel}" />
+            <Button Classes="chip" Classes.active="{Binding FilterIsSuspicious}" Command="{Binding SetFilterSuspiciousCommand}" Content="{Binding FilterSuspiciousLabel}" />
+            <Button Classes="chip" Classes.active="{Binding FilterIsSkipped}" Command="{Binding SetFilterSkippedCommand}" Content="{Binding FilterSkippedLabel}" />
+          </StackPanel>
+          <TextBlock Grid.Column="1" Classes="small" Text="{Binding ResultCountText}" VerticalAlignment="Center" />
+        </Grid>
+        <Border Height="1" Background="{DynamicResource BorderBrush}" />
+
+        <Grid ColumnDefinitions="140,*,150,130,220" Margin="14,9">
+          <TextBlock Classes="detail-label" Text="ТИП" />
+          <TextBlock Grid.Column="1" Classes="detail-label" Text="ОБЪЕКТ" />
+          <TextBlock Grid.Column="2" Classes="detail-label" Text="КЛАСС" />
+          <TextBlock Grid.Column="3" Classes="detail-label" Text="ДЕЙСТВИЕ" />
+          <TextBlock Grid.Column="4" Classes="detail-label" Text="ПРИМЕЧАНИЕ" />
+        </Grid>
+
+        <ItemsControl ItemsSource="{Binding Results}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,11">
+                <Grid ColumnDefinitions="140,*,150,130,220">
+                  <Border Classes="badge" Background="{Binding SeverityBackground}" BorderBrush="{Binding SeverityBorder}" HorizontalAlignment="Left" VerticalAlignment="Top">
+                    <TextBlock Text="{Binding Type}" Foreground="{Binding SeverityForeground}" FontSize="11" FontWeight="SemiBold" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Spacing="3" Margin="0,0,12,0">
+                    <TextBlock Classes="path" Text="{Binding Path}" Foreground="{Binding PathBrush}" />
+                    <TextBlock Classes="mono" Text="{Binding ShaShort}" FontSize="10.5" Foreground="{Binding ShaBrush}" IsVisible="{Binding HasSha}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Text="{Binding ClassName}" Foreground="{Binding ClassBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,10,0" />
+                  <Border Grid.Column="3" Classes="badge" Background="{Binding ActionBackground}" BorderBrush="{Binding ActionBorder}" HorizontalAlignment="Left" VerticalAlignment="Top">
+                    <TextBlock Text="{Binding Action}" Foreground="{Binding ActionForeground}" FontSize="11.5" FontWeight="SemiBold" />
+                  </Border>
+                  <StackPanel Grid.Column="4" Spacing="5">
+                    <TextBlock Text="{Binding Note}" Foreground="{Binding NoteBrush}" FontSize="12" TextWrapping="Wrap" LineHeight="17" />
+                    <Border Classes="badge" Background="{Binding RebootBackground}" BorderBrush="{Binding RebootBorder}" HorizontalAlignment="Left" IsVisible="{Binding ShowRebootTag}">
+                      <TextBlock Text="{Binding RebootTagText}" Foreground="{Binding RebootForeground}" FontSize="10.5" FontWeight="SemiBold" />
+                    </Border>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="В этой категории объектов нет." Classes="muted" Margin="14,16" IsVisible="{Binding ShowNoFilteredResults}" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

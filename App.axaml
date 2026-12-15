@@ -1,0 +1,157 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MinerSearch.Avalonia.App"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <ResourceDictionary>
+      <FontFamily x:Key="UiFont">Segoe UI, Arial, DejaVu Sans</FontFamily>
+      <FontFamily x:Key="MonoFont">Consolas, Cascadia Mono, DejaVu Sans Mono</FontFamily>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <Color x:Key="SystemAccentColor">#35E0C8</Color>
+          <Color x:Key="SystemAccentColorDark1">#2BC4B0</Color>
+          <Color x:Key="SystemAccentColorDark2">#22A897</Color>
+          <Color x:Key="SystemAccentColorDark3">#198C7E</Color>
+          <Color x:Key="SystemAccentColorLight1">#56E8D4</Color>
+          <Color x:Key="SystemAccentColorLight2">#7AEFDF</Color>
+          <Color x:Key="SystemAccentColorLight3">#9FF5EA</Color>
+          <SolidColorBrush x:Key="BgBrush" Color="#070B14" />
+          <LinearGradientBrush x:Key="BgGradientBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Color="#0A1024" Offset="0" />
+            <GradientStop Color="#070B14" Offset="0.45" />
+            <GradientStop Color="#090A1C" Offset="1" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="SurfaceBrush" Color="#0FFFFFFF" />
+          <SolidColorBrush x:Key="Surface2Brush" Color="#17FFFFFF" />
+          <SolidColorBrush x:Key="BorderBrush" Color="#1FFFFFFF" />
+          <SolidColorBrush x:Key="BorderStrongBrush" Color="#3DFFFFFF" />
+          <SolidColorBrush x:Key="TextBrush" Color="#EEF0FF" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#A3ABCF" />
+          <SolidColorBrush x:Key="AccentBrush" Color="#35E0C8" />
+          <SolidColorBrush x:Key="Accent2Brush" Color="#A78BFA" />
+          <SolidColorBrush x:Key="AccentInkBrush" Color="#04131A" />
+          <SolidColorBrush x:Key="OkBrush" Color="#45E6A8" />
+          <SolidColorBrush x:Key="WarnBrush" Color="#FFC46B" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#FF6B81" />
+          <SolidColorBrush x:Key="SevHighBrush" Color="#FF9D6B" />
+          <SolidColorBrush x:Key="NavActiveBrush" Color="#1AFFFFFF" />
+          <SolidColorBrush x:Key="NavActiveBorderBrush" Color="#2EFFFFFF" />
+          <SolidColorBrush x:Key="LogBgBrush" Color="#CC040712" />
+          <SolidColorBrush x:Key="LogInkBrush" Color="#C9D2F0" />
+          <SolidColorBrush x:Key="InputBgBrush" Color="#12FFFFFF" />
+          <SolidColorBrush x:Key="ModalBgBrush" Color="#F210142A" />
+          <SolidColorBrush x:Key="TrackBrush" Color="#22FFFFFF" />
+          <LinearGradientBrush x:Key="ProgressFillBrush" StartPoint="0%,0%" EndPoint="100%,0%">
+            <GradientStop Color="#35E0C8" Offset="0" />
+            <GradientStop Color="#7B8CFF" Offset="0.55" />
+            <GradientStop Color="#A78BFA" Offset="1" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="SystemControlBackgroundAccentBrush" Color="#35E0C8" />
+          <SolidColorBrush x:Key="SystemControlForegroundAccentBrush" Color="#35E0C8" />
+          <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#35E0C8" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#35E0C8" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#56E8D4" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#2BC4B0" />
+          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#04131A" />
+          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#04131A" />
+          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#04131A" />
+          <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#35E0C8" />
+          <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#56E8D4" />
+          <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#2BC4B0" />
+          <SolidColorBrush x:Key="SliderTrackValueFill" Color="#35E0C8" />
+          <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#56E8D4" />
+          <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#2BC4B0" />
+          <SolidColorBrush x:Key="SliderThumbBackground" Color="#35E0C8" />
+          <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#56E8D4" />
+          <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#2BC4B0" />
+          <RadialGradientBrush x:Key="BlobTealBrush">
+            <GradientStop Color="#5535E0C8" Offset="0" />
+            <GradientStop Color="#0035E0C8" Offset="1" />
+          </RadialGradientBrush>
+          <RadialGradientBrush x:Key="BlobVioletBrush">
+            <GradientStop Color="#5CA78BFA" Offset="0" />
+            <GradientStop Color="#00A78BFA" Offset="1" />
+          </RadialGradientBrush>
+          <RadialGradientBrush x:Key="BlobBlueBrush">
+            <GradientStop Color="#2E38BDF8" Offset="0" />
+            <GradientStop Color="#0038BDF8" Offset="1" />
+          </RadialGradientBrush>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <Color x:Key="SystemAccentColor">#0D9488</Color>
+          <Color x:Key="SystemAccentColorDark1">#0B8075</Color>
+          <Color x:Key="SystemAccentColorDark2">#096C63</Color>
+          <Color x:Key="SystemAccentColorDark3">#075852</Color>
+          <Color x:Key="SystemAccentColorLight1">#2BB3A7</Color>
+          <Color x:Key="SystemAccentColorLight2">#55C7BD</Color>
+          <Color x:Key="SystemAccentColorLight3">#7FD9D1</Color>
+          <SolidColorBrush x:Key="BgBrush" Color="#EEF1FB" />
+          <LinearGradientBrush x:Key="BgGradientBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Color="#F2F5FF" Offset="0" />
+            <GradientStop Color="#EDF0FB" Offset="0.5" />
+            <GradientStop Color="#F4F1FF" Offset="1" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="SurfaceBrush" Color="#B8FFFFFF" />
+          <SolidColorBrush x:Key="Surface2Brush" Color="#8CFFFFFF" />
+          <SolidColorBrush x:Key="BorderBrush" Color="#1F1E2350" />
+          <SolidColorBrush x:Key="BorderStrongBrush" Color="#381E2350" />
+          <SolidColorBrush x:Key="TextBrush" Color="#14172B" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#545B7E" />
+          <SolidColorBrush x:Key="AccentBrush" Color="#0D9488" />
+          <SolidColorBrush x:Key="Accent2Brush" Color="#7C3AED" />
+          <SolidColorBrush x:Key="AccentInkBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="OkBrush" Color="#0E8A5F" />
+          <SolidColorBrush x:Key="WarnBrush" Color="#A35B00" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#D92D4B" />
+          <SolidColorBrush x:Key="SevHighBrush" Color="#C2541B" />
+          <SolidColorBrush x:Key="NavActiveBrush" Color="#D9FFFFFF" />
+          <SolidColorBrush x:Key="NavActiveBorderBrush" Color="#1F1E2350" />
+          <SolidColorBrush x:Key="LogBgBrush" Color="#F20C1024" />
+          <SolidColorBrush x:Key="LogInkBrush" Color="#CDD5F2" />
+          <SolidColorBrush x:Key="InputBgBrush" Color="#BFFFFFFF" />
+          <SolidColorBrush x:Key="ModalBgBrush" Color="#F7FFFFFF" />
+          <SolidColorBrush x:Key="TrackBrush" Color="#141E2350" />
+          <LinearGradientBrush x:Key="ProgressFillBrush" StartPoint="0%,0%" EndPoint="100%,0%">
+            <GradientStop Color="#0D9488" Offset="0" />
+            <GradientStop Color="#4F70E8" Offset="0.55" />
+            <GradientStop Color="#7C3AED" Offset="1" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="SystemControlBackgroundAccentBrush" Color="#0D9488" />
+          <SolidColorBrush x:Key="SystemControlForegroundAccentBrush" Color="#0D9488" />
+          <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#0D9488" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#0D9488" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#2BB3A7" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#0B8075" />
+          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#0D9488" />
+          <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#2BB3A7" />
+          <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#0B8075" />
+          <SolidColorBrush x:Key="SliderTrackValueFill" Color="#0D9488" />
+          <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#2BB3A7" />
+          <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#0B8075" />
+          <SolidColorBrush x:Key="SliderThumbBackground" Color="#0D9488" />
+          <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#2BB3A7" />
+          <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#0B8075" />
+          <RadialGradientBrush x:Key="BlobTealBrush">
+            <GradientStop Color="#550D9488" Offset="0" />
+            <GradientStop Color="#000D9488" Offset="1" />
+          </RadialGradientBrush>
+          <RadialGradientBrush x:Key="BlobVioletBrush">
+            <GradientStop Color="#557C3AED" Offset="0" />
+            <GradientStop Color="#007C3AED" Offset="1" />
+          </RadialGradientBrush>
+          <RadialGradientBrush x:Key="BlobBlueBrush">
+            <GradientStop Color="#2E38BDF8" Offset="0" />
+            <GradientStop Color="#0038BDF8" Offset="1" />
+          </RadialGradientBrush>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme DensityStyle="Compact" />
+    <StyleInclude Source="avares://MinerSearch/Styles/AuroraStyles.axaml" />
+  </Application.Styles>
+</Application>

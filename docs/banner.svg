@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="MinerSearch — Aurora UI">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#070A18"/>
+      <stop offset="0.55" stop-color="#050712"/>
+      <stop offset="1" stop-color="#080A1C"/>
+    </linearGradient>
+    <radialGradient id="teal" cx="0.1" cy="0" r="0.8">
+      <stop offset="0" stop-color="#2DE2C8" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#2DE2C8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="violet" cx="0.95" cy="0" r="0.75">
+      <stop offset="0" stop-color="#8B5CF6" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#8B5CF6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#EEF0FF"/>
+      <stop offset="0.6" stop-color="#35E0C8"/>
+      <stop offset="1" stop-color="#A78BFA"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#35E0C8"/>
+      <stop offset="0.55" stop-color="#7B8CFF"/>
+      <stop offset="1" stop-color="#A78BFA"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="300" rx="18" fill="url(#bg)"/>
+  <rect width="1200" height="300" rx="18" fill="url(#teal)"/>
+  <rect width="1200" height="300" rx="18" fill="url(#violet)"/>
+  <rect x="1" y="1" width="1198" height="298" rx="18" fill="none" stroke="#FFFFFF" stroke-opacity="0.10"/>
+
+  <!-- shield mark -->
+  <g transform="translate(64,76)">
+    <rect width="84" height="84" rx="24" fill="#FFFFFF" fill-opacity="0.07" stroke="#FFFFFF" stroke-opacity="0.14"/>
+    <path d="M42 20 L60 27 V47 C60 61 53 72 42 79 C31 72 24 61 24 47 V27 Z" fill="none" stroke="#35E0C8" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M34 48 L40 54 L51 43" fill="none" stroke="#35E0C8" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+
+  <text x="176" y="110" font-family="Segoe UI, Arial, sans-serif" font-size="54" font-weight="700" fill="url(#ink)">MinerSearch</text>
+  <text x="176" y="152" font-family="Segoe UI, Arial, sans-serif" font-size="22" fill="#A3ABCF">Поиск скрытых майнеров · интерфейс Aurora</text>
+
+  <!-- chips -->
+  <g font-family="Consolas, monospace" font-size="15" font-weight="700" text-anchor="middle">
+    <rect x="176" y="182" width="140" height="34" rx="17" fill="#35E0C8" fill-opacity="0.14" stroke="#35E0C8" stroke-opacity="0.55"/>
+    <text x="246" y="204" fill="#35E0C8">Avalonia 11</text>
+    <rect x="330" y="182" width="110" height="34" rx="17" fill="#A78BFA" fill-opacity="0.14" stroke="#A78BFA" stroke-opacity="0.55"/>
+    <text x="385" y="204" fill="#C4B5FD">.NET 9</text>
+    <rect x="454" y="182" width="140" height="34" rx="17" fill="#45E6A8" fill-opacity="0.14" stroke="#45E6A8" stroke-opacity="0.55"/>
+    <text x="524" y="204" fill="#45E6A8">Windows x64</text>
+    <rect x="608" y="182" width="120" height="34" rx="17" fill="#FFC46B" fill-opacity="0.14" stroke="#FFC46B" stroke-opacity="0.55"/>
+    <text x="668" y="204" fill="#FFD28F">v1.5.0.0</text>
+  </g>
+
+  <!-- progress line -->
+  <rect x="64" y="252" width="1072" height="6" rx="3" fill="#FFFFFF" fill-opacity="0.08"/>
+  <rect x="64" y="252" width="720" height="6" rx="3" fill="url(#bar)"/>
+  <circle cx="784" cy="255" r="7" fill="#EEF0FF"/>
+</svg>

@@ -1,0 +1,85 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MinerSearch.Avalonia.Views.AboutView">
+  <StackPanel Spacing="16">
+    <StackPanel Spacing="6">
+      <TextBlock Classes="eyebrow" Text="ПРИЛОЖЕНИЕ" />
+      <TextBlock Classes="h1" Text="О программе" />
+      <TextBlock Classes="lede" Text="Сведения о версии, устройстве и разработчике." />
+    </StackPanel>
+
+    <Grid ColumnDefinitions="1.35*,*" ColumnSpacing="14">
+      <Border Classes="glass" Padding="22">
+        <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+            <Border Width="58" Height="58" CornerRadius="14" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+              <Path Data="M12 3 L19 6 V11 C19 15.5 16 19 12 21 C8 19 5 15.5 5 11 V6 Z M9 12 L11 14 L15 10" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" Width="32" Height="32" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+              <TextBlock Text="MinerSearch" FontSize="21" FontWeight="Bold" />
+              <TextBlock Classes="muted" Text="Инструмент поиска скрытых майнеров для Windows" />
+            </StackPanel>
+          </Grid>
+          <Border Height="1" Background="{DynamicResource BorderBrush}" />
+
+          <Grid ColumnDefinitions="190,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="0">
+            <Border Grid.ColumnSpan="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,9">
+              <Grid ColumnDefinitions="190,*">
+                <TextBlock Classes="muted" Text="Версия" />
+                <TextBlock Grid.Column="1" Text="{Binding Version}" FontWeight="SemiBold" />
+              </Grid>
+            </Border>
+            <Border Grid.Row="1" Grid.ColumnSpan="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,9">
+              <Grid ColumnDefinitions="190,*,Auto">
+                <TextBlock Classes="muted" Text="Device ID" />
+                <TextBlock Grid.Column="1" Text="{Binding DeviceId}" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                <Button Grid.Column="2" Classes="icon" Click="OnCopyDeviceId" ToolTip.Tip="Скопировать Device ID">
+                  <Path Data="M9 9 H19 V20 H9 Z M6 15 H5 A1 1 0 0 1 4 14 V4 A1 1 0 0 1 5 3 H14 A1 1 0 0 1 15 4 V5" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" Width="15" Height="15" Stretch="Uniform" />
+                </Button>
+              </Grid>
+            </Border>
+            <Border Grid.Row="2" Grid.ColumnSpan="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,9">
+              <Grid ColumnDefinitions="190,*">
+                <TextBlock Classes="muted" Text="Разработчик" />
+                <TextBlock Grid.Column="1" Text="BlendLog" />
+              </Grid>
+            </Border>
+            <Border Grid.Row="3" Grid.ColumnSpan="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,9">
+              <Grid ColumnDefinitions="190,*">
+                <TextBlock Classes="muted" Text="Канал обновлений" />
+                <Button Grid.Column="1" Classes="link" Content="t.me/MinerSearch_blog" Click="OnOpenTelegram" HorizontalAlignment="Left" />
+              </Grid>
+            </Border>
+            <Border Grid.Row="4" Grid.ColumnSpan="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,9">
+              <Grid ColumnDefinitions="190,*">
+                <TextBlock Classes="muted" Text="Исходный код" />
+                <Button Grid.Column="1" Classes="link" Content="github.com/BlendLog/MinerSearch" Click="OnOpenGitHub" HorizontalAlignment="Left" />
+              </Grid>
+            </Border>
+            <Border Grid.Row="5" Grid.ColumnSpan="2" Padding="0,9">
+              <Grid ColumnDefinitions="190,*">
+                <TextBlock Classes="muted" Text="Платформа" />
+                <TextBlock Grid.Column="1" Text="WinForms · .NET Framework 4.8 → Avalonia 11 · .NET 9" TextWrapping="Wrap" />
+              </Grid>
+            </Border>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="1" Classes="glass" Padding="22">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="h2" Text="Важно знать" />
+          <TextBlock Text="MinerSearch не является полноценной заменой антивируса. Программа выполняет дополнительную проверку системы и может удалять файлы. Используйте её на свой страх и риск." TextWrapping="Wrap" LineHeight="20" FontSize="13" />
+          <TextBlock Classes="muted" Text="Перед удалением объектов, помеченных как неизвестные, программа запрашивает решение пользователя. Файлы помещаются в карантин и могут быть восстановлены." TextWrapping="Wrap" LineHeight="19" />
+          <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1" CornerRadius="12" Padding="12">
+            <StackPanel Spacing="3">
+              <TextBlock Classes="detail-label" Text="ПРОТОТИП · ВАРИАНТ 3 ИЗ 3" Foreground="{DynamicResource AccentBrush}" />
+              <TextBlock Text="Aurora / стеклянный дашборд" FontWeight="SemiBold" FontSize="13" />
+              <TextBlock Classes="small" Text="Макет нового дизайна, перенесённый на Avalonia 11." TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </StackPanel>
+</UserControl>

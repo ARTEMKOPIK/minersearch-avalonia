@@ -1,0 +1,102 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MinerSearch.Avalonia.Views.SettingsView">
+  <StackPanel Spacing="16">
+    <StackPanel Spacing="6">
+      <TextBlock Classes="eyebrow" Text="ПРИЛОЖЕНИЕ" />
+      <TextBlock Classes="h1" Text="Настройки" />
+      <TextBlock Classes="lede" Text="Оформление, язык интерфейса, приватность и автоматические решения." />
+    </StackPanel>
+
+    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="14" RowSpacing="14">
+      <!-- Theme -->
+      <Border Classes="glass">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="h2" Text="Оформление" />
+          <TextBlock Classes="muted" Text="Тема применяется ко всем разделам приложения и сохраняется между запусками." TextWrapping="Wrap" LineHeight="18" />
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+            <Button Classes="themeOption" Classes.active="{Binding IsDarkTheme}" Command="{Binding SetDarkThemeCommand}">
+              <StackPanel Spacing="8">
+                <Border Height="62" CornerRadius="6" Background="#101827" BorderBrush="#24324A" BorderThickness="1" ClipToBounds="True">
+                  <Grid ColumnDefinitions="26*,*">
+                    <Border Background="#0B111C" BorderBrush="#24324A" BorderThickness="0,0,1,0" />
+                    <StackPanel Grid.Column="1" Spacing="5" Margin="8" VerticalAlignment="Center">
+                      <Border Height="6" Width="70" CornerRadius="3" Background="#3B4D68" HorizontalAlignment="Left" />
+                      <Border Height="6" Width="45" CornerRadius="3" Background="#60CDFF" HorizontalAlignment="Left" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+                <TextBlock Text="Тёмная" FontWeight="SemiBold" FontSize="12.5" />
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="1" Classes="themeOption" Classes.active="{Binding IsLightTheme}" Command="{Binding SetLightThemeCommand}">
+              <StackPanel Spacing="8">
+                <Border Height="62" CornerRadius="6" Background="#EEF3FA" BorderBrush="#D3DCE8" BorderThickness="1" ClipToBounds="True">
+                  <Grid ColumnDefinitions="26*,*">
+                    <Border Background="#FFFFFF" BorderBrush="#D3DCE8" BorderThickness="0,0,1,0" />
+                    <StackPanel Grid.Column="1" Spacing="5" Margin="8" VerticalAlignment="Center">
+                      <Border Height="6" Width="70" CornerRadius="3" Background="#B9C7DA" HorizontalAlignment="Left" />
+                      <Border Height="6" Width="45" CornerRadius="3" Background="#0067C0" HorizontalAlignment="Left" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+                <TextBlock Text="Светлая" FontWeight="SemiBold" FontSize="12.5" />
+              </StackPanel>
+            </Button>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Language -->
+      <Border Grid.Column="1" Classes="glass">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="h2" Text="Язык интерфейса" />
+          <TextBlock Classes="muted" Text="Выбор сохраняется в файл language.cfg рядом с исполняемым файлом." TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="segment" Classes.active="{Binding IsRussian}" Command="{Binding SetRuCommand}" Content="Русский (RU)" />
+            <Button Classes="segment" Classes.active="{Binding IsEnglish}" Command="{Binding SetEnCommand}" Content="English (EN)" />
+          </StackPanel>
+          <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="10" Padding="10" IsVisible="{Binding IsEnglishNoticeVisible}">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Английский интерфейс появится в следующих сборках. Прототип остаётся на русском." TextWrapping="Wrap" FontSize="12.5" />
+              <Button Classes="link" Content="Вернуть русский" Command="{Binding SetRuCommand}" HorizontalAlignment="Left" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <!-- Statistics -->
+      <Border Grid.Row="1" Classes="glass">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="18">
+          <StackPanel Spacing="5">
+            <TextBlock Classes="h2" Text="Отправлять статистику" />
+            <TextBlock Classes="muted" Text="Лог проверки, ID устройства и счётчики отправляются разработчику." TextWrapping="Wrap" LineHeight="18" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding StatisticsEnabled, Mode=TwoWay}" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+
+      <!-- Auto accept -->
+      <Border Grid.Row="1" Grid.Column="1" Classes="glass">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="18">
+          <StackPanel Spacing="5">
+            <TextBlock Classes="h2" Text="Автоматически принимать решения" />
+            <TextBlock Classes="muted" Text="Не показывать окно обзора для неизвестных объектов — применяются рекомендуемые действия." TextWrapping="Wrap" LineHeight="18" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoAccept, Mode=TwoWay}" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+
+      <!-- EULA -->
+      <Border Grid.Row="2" Classes="glass">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="18">
+          <StackPanel Spacing="5">
+            <TextBlock Classes="h2" Text="Лицензионное соглашение" />
+            <TextBlock Classes="muted" Text="Условия использования MinerSearch и ограничение ответственности." TextWrapping="Wrap" />
+          </StackPanel>
+          <Button Grid.Column="1" Classes="btn" Content="Открыть EULA" Command="{Binding OpenEulaCommand}" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+    </Grid>
+  </StackPanel>
+</UserControl>
