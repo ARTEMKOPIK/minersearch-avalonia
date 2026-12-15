@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Windows.Input;
 using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -63,6 +64,29 @@ public sealed class MainViewModel : ObservableObject
     private DateTime? _lastScanTime;
     private string _lastScanError = "";
 
+    // ===== Автообновление и настройки =====
+    private readonly UpdateService _updateService = new();
+    private readonly DispatcherTimer _updateDailyTimer;
+    private AppSettings _appSettings = new();
+    private UpdateInfo? _availableUpdate;
+    private CancellationTokenSource? _updateCts;
+    private bool _isUpdateChecking;
+    private bool _isUpdateDownloading;
+    private bool _isUpdateInstalling;
+    private bool _isUpdateDownloaded;
+    private bool _updateBannerDismissed;
+    private string _downloadedUpdatePath = "";
+    private double _updateProgress;
+    private string _updateProgressText = "";
+    private string _updateStatusText = "Проверка обновлений ещё не выполнялась";
+    private string _updateStatusTone = "info";
+    private DateTimeOffset? _lastUpdateCheck;
+    private DateTimeOffset? _lastUpdateRequestUtc;
+    private bool _autoCheckUpdates = true;
+    private bool _autoInstallUpdates;
+    private string _gitHubToken = "";
+    private bool _startedAfterUpdate;
+
     public ObservableCollection<StageOptionVm> StageOptions { get; } = new();
     public ObservableCollection<StageVm> ScanStages { get; } = new();
     public ObservableCollection<LogEntryVm> LogEntries { get; } = new();
@@ -76,11 +100,35 @@ public sealed class MainViewModel : ObservableObject
 
     public MainViewModel()
     {
-        Palette.IsDark = true;
+        _appSettings = SettingsService.Load();
+        _isDarkTheme = _appSettings.IsDarkTheme;
+        _isEnglish = _appSettings.IsEnglish;
+        _statisticsEnabled = _appSettings.StatisticsEnabled;
+        _autoAccept = _appSettings.AutoAccept;
+        _autoCheckUpdates = _appSettings.AutoCheckUpdates;
+        _autoInstallUpdates = _appSettings.AutoInstallUpdates;
+        _gitHubToken = _appSettings.GitHubToken ?? "";
+        _startedAfterUpdate = Program.StartedAfterUpdate;
+        if (!string.IsNullOrEmpty(_appSettings.LastUpdateCheckUtc) &&
+            DateTimeOffset.TryParse(_appSettings.LastUpdateCheckUtc, out var parsedLastCheck))
+            _lastUpdateCheck = parsedLastCheck;
+        if (_startedAfterUpdate)
+        {
+            _updateStatusText = $"Обновление установлено: v{AppInfo.Version}";
+            _updateStatusTone = "ok";
+        }
+        Palette.IsDark = _isDarkTheme;
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); IsToastVisible = false; };
         _scanTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _scanTimer.Tick += (_, _) => { if (IsScanRunning || IsScanStopped) ElapsedText = FormatElapsed(_scanWatch.Elapsed); };
+        _updateDailyTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
+        _updateDailyTimer.Tick += (_, _) =>
+        {
+            if (_autoCheckUpdates && NeedsPeriodicUpdateCheck() && !_isUpdateChecking && !_isUpdateDownloading && !_isUpdateInstalling)
+                _ = CheckUpdatesAsync(false);
+        };
+        _updateDailyTimer.Start();
 
         // Commands
         NavScanCommand = new RelayCommand(() => Navigate("scan"));
@@ -133,6 +181,11 @@ public sealed class MainViewModel : ObservableObject
         ConfirmDeleteCommand = new RelayCommand(ConfirmDelete);
         RefreshQuarantineCommand = new RelayCommand(() => { ReloadQuarantine(); ShowToast("Список карантина обновлён"); });
 
+        CheckUpdatesCommand = new RelayCommand(() => _ = CheckUpdatesAsync(true), () => CanCheckUpdates);
+        UpdateActionCommand = new RelayCommand(() => _ = UpdateActionAsync(), () => CanUpdateAction);
+        CancelUpdateCommand = new RelayCommand(CancelUpdateDownload, () => IsUpdateDownloading);
+        DismissUpdateBannerCommand = new RelayCommand(() => { _updateBannerDismissed = true; RaiseUpdateState(); });
+
         // Engine events
         _engine.ProgressChanged += OnEngineProgress;
         _engine.LogReceived += OnEngineLog;
@@ -158,6 +211,8 @@ public sealed class MainViewModel : ObservableObject
             nameof(FilterIsAll), nameof(FilterIsThreats), nameof(FilterIsSuspicious), nameof(FilterIsSkipped),
             nameof(HasRebootPending), nameof(ShowRebootBanner), nameof(ShowStoppedBanner),
             nameof(StatusText), nameof(StatusIsWarn), nameof(NavStatusBrush));
+        RaiseUpdateState();
+        _ = RunStartupUpdateFlowAsync();
     }
 
     // ===== Navigation =====
@@ -212,14 +267,15 @@ public sealed class MainViewModel : ObservableObject
         foreach (var s in ScanStages) s.RefreshTheme();
         foreach (var r in ReviewItems) r.RefreshTheme();
         foreach (var q in QuarantineItems) q.RefreshTheme();
-        RaiseAll(nameof(ToastBrush), nameof(LogModalBorder));
+        RaiseAll(nameof(ToastBrush), nameof(LogModalBorder), nameof(UpdateStatusBrush));
+        PersistSettings();
     }
 
     // ===== Settings / language =====
     public bool IsEnglish
     {
         get => _isEnglish;
-        set { if (SetProperty(ref _isEnglish, value)) RaiseAll(nameof(IsRussian), nameof(IsEnglishNoticeVisible)); }
+        set { if (SetProperty(ref _isEnglish, value)) { RaiseAll(nameof(IsRussian), nameof(IsEnglishNoticeVisible)); PersistSettings(); } }
     }
     public bool IsRussian => !_isEnglish;
     public bool IsEnglishNoticeVisible => _isEnglish;
@@ -229,13 +285,13 @@ public sealed class MainViewModel : ObservableObject
     public bool StatisticsEnabled
     {
         get => _statisticsEnabled;
-        set => SetProperty(ref _statisticsEnabled, value);
+        set { if (SetProperty(ref _statisticsEnabled, value)) PersistSettings(); }
     }
 
     public bool AutoAccept
     {
         get => _autoAccept;
-        set => SetProperty(ref _autoAccept, value);
+        set { if (SetProperty(ref _autoAccept, value)) PersistSettings(); }
     }
 
     public ICommand OpenEulaCommand { get; }
@@ -1014,6 +1070,340 @@ public sealed class MainViewModel : ObservableObject
     }
 
     // ===== About =====
-    public string Version => AppData.Version;
+    public string Version => AppInfo.Version;
+    public string VersionText => AppInfo.VersionText;
+    public string FooterText => $"MinerSearch {AppInfo.VersionText} · Aurora UI · Avalonia 11";
+    public string EulaIntroText => $"MinerSearch {AppInfo.VersionText} — вспомогательная программа для поиска и удаления скрытых майнеров. Программа не является полноценной заменой антивируса.";
     public string DeviceId => AppData.DeviceId;
+
+    // ===== Автообновление =====
+    public string UpdateStatusText { get => _updateStatusText; private set => SetProperty(ref _updateStatusText, value); }
+    public string UpdateLastCheckedText => _lastUpdateCheck.HasValue
+        ? $"Последняя проверка: {_lastUpdateCheck.Value.ToLocalTime():dd.MM.yyyy HH:mm}"
+        : "Проверка ещё не выполнялась";
+
+    public IBrush UpdateStatusBrush => _updateStatusTone switch
+    {
+        "error" => Palette.Danger,
+        "ok" => Palette.Ok,
+        "warn" => Palette.Warn,
+        _ => Palette.Accent,
+    };
+
+    public bool IsUpdateChecking { get => _isUpdateChecking; private set => SetProperty(ref _isUpdateChecking, value); }
+    public bool IsUpdateDownloading { get => _isUpdateDownloading; private set => SetProperty(ref _isUpdateDownloading, value); }
+    public bool IsUpdateInstalling { get => _isUpdateInstalling; private set => SetProperty(ref _isUpdateInstalling, value); }
+    public bool IsUpdateDownloaded { get => _isUpdateDownloaded; private set => SetProperty(ref _isUpdateDownloaded, value); }
+    public double UpdateProgressPercent { get => _updateProgress; private set => SetProperty(ref _updateProgress, value); }
+    public string UpdateProgressText { get => _updateProgressText; private set => SetProperty(ref _updateProgressText, value); }
+
+    public bool HasAvailableUpdate => _availableUpdate != null;
+    public bool IsUpdateAvailable => _availableUpdate != null;
+    public bool IsUpdateActionVisible => _availableUpdate != null && !_isUpdateInstalling;
+    public bool IsUpdateProgressVisible => _isUpdateDownloading || _isUpdateDownloaded || _isUpdateInstalling;
+    public string AvailableVersionText => _availableUpdate != null ? "v" + _availableUpdate.Version : "";
+    public string UpdateBannerText
+    {
+        get
+        {
+            if (_availableUpdate == null) return "";
+            if (_isUpdateInstalling) return $"Установка обновления v{_availableUpdate.Version}…";
+            if (_isUpdateDownloading) return $"Загрузка обновления v{_availableUpdate.Version}… {Math.Round(_updateProgress):0}%";
+            if (_isUpdateDownloaded) return $"Обновление v{_availableUpdate.Version} загружено и проверено";
+            return $"Доступно обновление v{_availableUpdate.Version}";
+        }
+    }
+    public string BannerButtonText
+    {
+        get
+        {
+            if (_isUpdateDownloaded) return "Установить и перезапустить";
+            if (_isUpdateDownloading) return "Загрузка…";
+            return "Обновить";
+        }
+    }
+    public string UpdateActionText
+    {
+        get
+        {
+            if (_isUpdateInstalling) return "Установка…";
+            if (_isUpdateDownloading) return "Загрузка…";
+            if (_isUpdateDownloaded) return "Установить и перезапустить";
+            return "Скачать и установить";
+        }
+    }
+    public bool ShowUpdateBanner => _availableUpdate != null && !_updateBannerDismissed;
+    public bool CanCheckUpdates => !_isUpdateChecking && !_isUpdateDownloading && !_isUpdateInstalling;
+    public bool CanUpdateAction => _availableUpdate != null && !_isUpdateChecking && !_isUpdateDownloading && !_isUpdateInstalling;
+
+    public bool AutoCheckUpdates
+    {
+        get => _autoCheckUpdates;
+        set { if (SetProperty(ref _autoCheckUpdates, value)) PersistSettings(); }
+    }
+
+    public bool AutoInstallUpdates
+    {
+        get => _autoInstallUpdates;
+        set { if (SetProperty(ref _autoInstallUpdates, value)) PersistSettings(); }
+    }
+
+    public string GitHubToken
+    {
+        get => _gitHubToken;
+        set { if (SetProperty(ref _gitHubToken, value ?? "")) PersistSettings(); }
+    }
+
+    public string CurrentVersionText => AppInfo.VersionText;
+    public ICommand CheckUpdatesCommand { get; }
+    public ICommand UpdateActionCommand { get; }
+    public ICommand CancelUpdateCommand { get; }
+    public ICommand DismissUpdateBannerCommand { get; }
+
+    private void PersistSettings()
+    {
+        _appSettings = new AppSettings
+        {
+            IsDarkTheme = _isDarkTheme,
+            IsEnglish = _isEnglish,
+            StatisticsEnabled = _statisticsEnabled,
+            AutoAccept = _autoAccept,
+            AutoCheckUpdates = _autoCheckUpdates,
+            AutoInstallUpdates = _autoInstallUpdates,
+            GitHubToken = _gitHubToken,
+            UpdateChannel = "stable",
+            LastUpdateCheckUtc = _lastUpdateCheck?.ToString("o"),
+        };
+        SettingsService.Save(_appSettings);
+    }
+
+    private void SetUpdateStatus(string text, string tone)
+    {
+        _updateStatusText = text;
+        _updateStatusTone = tone;
+        OnPropertyChanged(nameof(UpdateStatusText));
+        OnPropertyChanged(nameof(UpdateStatusBrush));
+    }
+
+    private void RaiseUpdateState()
+    {
+        RaiseAll(nameof(HasAvailableUpdate), nameof(IsUpdateAvailable), nameof(IsUpdateActionVisible), nameof(IsUpdateProgressVisible),
+            nameof(IsUpdateChecking), nameof(IsUpdateDownloading), nameof(IsUpdateInstalling), nameof(IsUpdateDownloaded),
+            nameof(UpdateStatusText), nameof(UpdateStatusBrush), nameof(UpdateLastCheckedText),
+            nameof(UpdateProgressPercent), nameof(UpdateProgressText), nameof(AvailableVersionText),
+            nameof(UpdateBannerText), nameof(BannerButtonText), nameof(UpdateActionText), nameof(ShowUpdateBanner),
+            nameof(CanCheckUpdates), nameof(CanUpdateAction), nameof(CurrentVersionText));
+        (CheckUpdatesCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (UpdateActionCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (CancelUpdateCommand as RelayCommand)?.RaiseCanExecuteChanged();
+    }
+
+    private bool NeedsPeriodicUpdateCheck()
+    {
+        if (_lastUpdateRequestUtc == null && _lastUpdateCheck == null) return true;
+        var last = _lastUpdateRequestUtc ?? _lastUpdateCheck!.Value;
+        return DateTimeOffset.UtcNow - last >= TimeSpan.FromHours(24);
+    }
+
+    private async Task RunStartupUpdateFlowAsync()
+    {
+        if (_startedAfterUpdate)
+            ShowToast($"Обновление установлено: {AppInfo.VersionText}");
+        if (!_autoCheckUpdates) return;
+        try { await Task.Delay(2500); } catch { return; }
+        if (!_isUpdateChecking && !_isUpdateDownloading && !_isUpdateInstalling)
+            await CheckUpdatesAsync(false);
+    }
+
+    private async Task CheckUpdatesAsync(bool manual)
+    {
+        if (!CanCheckUpdates) return;
+        IsUpdateChecking = true;
+        _lastUpdateRequestUtc = DateTimeOffset.UtcNow;
+        if (manual) SetUpdateStatus("Проверка обновлений…", "info");
+        RaiseUpdateState();
+        UpdateCheckResult result;
+        try
+        {
+            string token = _gitHubToken;
+            result = await Task.Run(() => _updateService.CheckForUpdatesAsync(AppInfo.Version, token));
+        }
+        catch (Exception ex)
+        {
+            result = new UpdateCheckResult
+            {
+                Success = false,
+                StatusMessage = "Ошибка проверки обновлений: " + ShortErrorMessage(ex.Message),
+                CheckedAt = DateTimeOffset.UtcNow,
+            };
+        }
+        _lastUpdateCheck = result.CheckedAt;
+        if (result.Success && result.HasUpdate && result.Info != null)
+        {
+            bool sameVersion = _availableUpdate != null &&
+                               string.Equals(_availableUpdate.Version, result.Info.Version, StringComparison.OrdinalIgnoreCase);
+            _availableUpdate = result.Info;
+            if (!sameVersion)
+            {
+                _isUpdateDownloaded = false;
+                _downloadedUpdatePath = "";
+                UpdateProgressPercent = 0;
+                UpdateProgressText = "";
+                _updateBannerDismissed = false;
+            }
+            SetUpdateStatus(_isUpdateDownloaded
+                ? $"Обновление v{result.Info.Version} скачано, SHA-256 проверен"
+                : result.StatusMessage, "warn");
+            if (manual) ShowToast(result.StatusMessage);
+        }
+        else if (result.Success)
+        {
+            _availableUpdate = null;
+            _isUpdateDownloaded = false;
+            _downloadedUpdatePath = "";
+            UpdateProgressPercent = 0;
+            UpdateProgressText = "";
+            SetUpdateStatus(result.StatusMessage, "ok");
+            if (manual) ShowToast(result.StatusMessage);
+        }
+        else
+        {
+            // При ошибке сети/токена ранее найденное обновление не теряем.
+            SetUpdateStatus(result.StatusMessage, "error");
+            if (manual) ShowToast(result.StatusMessage, warn: true);
+        }
+        IsUpdateChecking = false;
+        PersistSettings();
+        RaiseUpdateState();
+
+        if (_availableUpdate != null && _autoInstallUpdates && CanUpdateAction)
+            _ = UpdateActionAsync();
+    }
+
+    private void CancelUpdateDownload()
+    {
+        if (!_isUpdateDownloading) return;
+        try { _updateCts?.Cancel(); } catch { }
+    }
+
+    private async Task UpdateActionAsync()
+    {
+        if (!CanUpdateAction || _availableUpdate == null) return;
+        var info = _availableUpdate;
+        try
+        {
+            if (!_isUpdateDownloaded || string.IsNullOrEmpty(_downloadedUpdatePath) || !File.Exists(_downloadedUpdatePath))
+            {
+                IsUpdateDownloading = true;
+                UpdateProgressPercent = 0;
+                UpdateProgressText = "Подготовка загрузки…";
+                SetUpdateStatus($"Загрузка обновления v{info.Version}…", "info");
+                _updateCts?.Dispose();
+                _updateCts = new CancellationTokenSource();
+                var cts = _updateCts;
+                RaiseUpdateState();
+
+                var progress = new Progress<UpdateDownloadProgress>(p =>
+                {
+                    UpdateProgressPercent = p.Percent;
+                    UpdateProgressText = FormatDownloadProgress(p);
+                    OnPropertyChanged(nameof(UpdateBannerText));
+                });
+                string token = _gitHubToken;
+                var download = await Task.Run(() => _updateService.DownloadUpdateAsync(info, token, progress, cts.Token));
+                IsUpdateDownloading = false;
+                if (!download.Success)
+                {
+                    if (download.Canceled || cts.IsCancellationRequested)
+                    {
+                        SetUpdateStatus("Загрузка обновления отменена", "info");
+                    }
+                    else
+                    {
+                        SetUpdateStatus("Не удалось скачать обновление: " + download.Error, "error");
+                        ShowToast("Не удалось скачать обновление: " + download.Error, warn: true);
+                    }
+                    RaiseUpdateState();
+                    return;
+                }
+                _downloadedUpdatePath = download.FilePath;
+                IsUpdateDownloaded = true;
+                UpdateProgressPercent = 100;
+                long size = 0;
+                try { size = new FileInfo(download.FilePath).Length; } catch { }
+                UpdateProgressText = "SHA-256 проверен · " + FormatBytes(size);
+                SetUpdateStatus($"Обновление v{info.Version} скачано, SHA-256 проверен", "ok");
+                RaiseUpdateState();
+            }
+
+            // Установка и перезапуск.
+            IsUpdateInstalling = true;
+            SetUpdateStatus("Установка обновления и перезапуск…", "info");
+            RaiseUpdateState();
+            var install = UpdateInstaller.LaunchApplyUpdate(_downloadedUpdatePath, info.Sha256, info.Version);
+            if (!install.Success)
+            {
+                IsUpdateInstalling = false;
+                if (install.PendingSaved)
+                {
+                    SetUpdateStatus(install.Message, "warn");
+                    ShowToast(install.Message, warn: true);
+                }
+                else
+                {
+                    SetUpdateStatus("Не удалось установить обновление: " + install.Message, "error");
+                    ShowToast("Не удалось установить обновление: " + install.Message, warn: true);
+                }
+                RaiseUpdateState();
+                return;
+            }
+            SetUpdateStatus("Обновление установлено, перезапуск…", "ok");
+            RaiseUpdateState();
+            await Task.Delay(350);
+            ShutdownForUpdate();
+        }
+        catch (OperationCanceledException)
+        {
+            IsUpdateDownloading = false;
+            SetUpdateStatus("Загрузка обновления отменена", "info");
+            RaiseUpdateState();
+        }
+        catch (Exception ex)
+        {
+            IsUpdateDownloading = false;
+            IsUpdateInstalling = false;
+            SetUpdateStatus("Ошибка обновления: " + ShortErrorMessage(ex.Message), "error");
+            ShowToast("Ошибка обновления: " + ShortErrorMessage(ex.Message), warn: true);
+            RaiseUpdateState();
+        }
+    }
+
+    private static void ShutdownForUpdate()
+    {
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.Shutdown();
+        else
+            Environment.Exit(0);
+    }
+
+    private static string FormatDownloadProgress(UpdateDownloadProgress p)
+    {
+        if (p.TotalBytes > 0)
+            return $"{FormatBytes(p.BytesReceived)} из {FormatBytes(p.TotalBytes)} ({p.Percent:0}%)";
+        return "Скачано: " + FormatBytes(p.BytesReceived);
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        if (bytes < 0) bytes = 0;
+        if (bytes < 1024) return $"{bytes} Б";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:0.0} КБ";
+        return $"{bytes / (1024.0 * 1024.0):0.0} МБ";
+    }
+
+    private static string ShortErrorMessage(string? message)
+    {
+        string text = (message ?? "").Split('\n', '\r')[0].Trim();
+        return text.Length > 220 ? text[..220] + "…" : text;
+    }
 }

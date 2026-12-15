@@ -24,6 +24,11 @@
     <None Remove="MinerSearch.Core/**" />
     <Content Remove="MinerSearch.Core/**" />
     <AvaloniaXaml Remove="MinerSearch.Core/**" />
+    <Compile Remove="MinerSearch.Tests/**" />
+    <EmbeddedResource Remove="MinerSearch.Tests/**" />
+    <None Remove="MinerSearch.Tests/**" />
+    <Content Remove="MinerSearch.Tests/**" />
+    <AvaloniaXaml Remove="MinerSearch.Tests/**" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="MinerSearch.ico" />

@@ -1,3 +1,5 @@
+using MinerSearch.Avalonia.Services;
+
 namespace MinerSearch.Avalonia.Models;
 
 /// <summary>
@@ -10,7 +12,7 @@ public sealed record ReviewActionDef(string Value, string Label);
 
 public static class AppData
 {
-    public const string Version = "1.5.0.0";
+    public static string Version => AppInfo.Version;
     public const string DeviceId = "4F2A-9C71-8B3E-D605";
 
     public static readonly ReviewActionDef[] ReviewActions =

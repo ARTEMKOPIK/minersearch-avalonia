@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Styling;
 using Avalonia.Markup.Xaml;
 using MinerSearch.Avalonia.ViewModels;
 using MinerSearch.Avalonia.Views;
@@ -19,6 +20,9 @@ public partial class App : Application
         {
             var vm = new MainViewModel();
             desktop.MainWindow = new MainWindow { DataContext = vm };
+            // Смену темы применяем после создания окна: установка RequestedThemeVariant
+            // до создания MainWindow может заблокировать инициализацию FluentTheme.
+            RequestedThemeVariant = vm.IsDarkTheme ? ThemeVariant.Dark : ThemeVariant.Light;
         }
         base.OnFrameworkInitializationCompleted();
     }

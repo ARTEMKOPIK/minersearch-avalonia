@@ -1,14 +1,15 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:MinerSearch.Avalonia.Controls"
              x:Class="MinerSearch.Avalonia.Views.SettingsView">
   <StackPanel Spacing="16">
     <StackPanel Spacing="6">
       <TextBlock Classes="eyebrow" Text="ПРИЛОЖЕНИЕ" />
       <TextBlock Classes="h1" Text="Настройки" />
-      <TextBlock Classes="lede" Text="Оформление, язык интерфейса, приватность и автоматические решения." />
+      <TextBlock Classes="lede" Text="Оформление, язык интерфейса, приватность, автоматические решения и обновления." />
     </StackPanel>
 
-    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="14" RowSpacing="14">
+    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="14" RowSpacing="14">
       <!-- Theme -->
       <Border Classes="glass">
         <StackPanel Spacing="10">
@@ -51,7 +52,7 @@
       <Border Grid.Column="1" Classes="glass">
         <StackPanel Spacing="10">
           <TextBlock Classes="h2" Text="Язык интерфейса" />
-          <TextBlock Classes="muted" Text="Выбор сохраняется в файл language.cfg рядом с исполняемым файлом." TextWrapping="Wrap" />
+          <TextBlock Classes="muted" Text="Выбор сохраняется в settings.json в %AppData%\MinerSearch вместе с остальными настройками." TextWrapping="Wrap" />
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Classes="segment" Classes.active="{Binding IsRussian}" Command="{Binding SetRuCommand}" Content="Русский (RU)" />
             <Button Classes="segment" Classes.active="{Binding IsEnglish}" Command="{Binding SetEnCommand}" Content="English (EN)" />
@@ -96,6 +97,55 @@
           </StackPanel>
           <Button Grid.Column="1" Classes="btn" Content="Открыть EULA" Command="{Binding OpenEulaCommand}" VerticalAlignment="Center" />
         </Grid>
+      </Border>
+
+      <!-- Updates -->
+      <Border Grid.Row="3" Grid.ColumnSpan="2" Classes="glass">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel Spacing="3">
+              <TextBlock Classes="h2" Text="Обновления" />
+              <TextBlock Classes="muted" FontSize="12" Text="{Binding CurrentVersionText, StringFormat='Текущая версия: {0} · канал: стабильный (stable)'}" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="btn" Content="Проверить обновления" Command="{Binding CheckUpdatesCommand}" VerticalAlignment="Center" />
+          </Grid>
+
+          <Grid ColumnDefinitions="*,320" ColumnSpacing="20">
+            <StackPanel Spacing="10">
+              <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="12,10">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="{Binding UpdateStatusText}" Foreground="{Binding UpdateStatusBrush}" FontWeight="SemiBold" FontSize="12.5" TextWrapping="Wrap" />
+                  <TextBlock Classes="small" Text="{Binding UpdateLastCheckedText}" />
+                </StackPanel>
+              </Border>
+
+              <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="12,10" IsVisible="{Binding IsUpdateProgressVisible}">
+                <StackPanel Spacing="7">
+                  <controls:GradientProgress Height="8" Value="{Binding UpdateProgressPercent}"
+                                             FillBrush="{DynamicResource ProgressFillBrush}" TrackBrush="{DynamicResource TrackBrush}" />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="small" Text="{Binding UpdateProgressText}" TextWrapping="Wrap" />
+                    <Button Grid.Column="1" Classes="link danger" Content="Отменить" Command="{Binding CancelUpdateCommand}" IsVisible="{Binding IsUpdateDownloading}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Classes="btn primary" Content="{Binding UpdateActionText}" Command="{Binding UpdateActionCommand}" IsVisible="{Binding IsUpdateActionVisible}" />
+                <TextBlock Classes="small" Text="Проверка идёт через GitHub Releases. Для приватного репозитория укажите токен ниже." VerticalAlignment="Center" TextWrapping="Wrap" />
+              </StackPanel>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Spacing="8">
+              <CheckBox Content="Проверять обновления при запуске" IsChecked="{Binding AutoCheckUpdates, Mode=TwoWay}" />
+              <CheckBox Content="Устанавливать обновления автоматически" IsChecked="{Binding AutoInstallUpdates, Mode=TwoWay}" />
+              <TextBlock Classes="small" Text="При автоустановке обновление скачивается, проверяется по SHA-256, устанавливается и приложение перезапускается." TextWrapping="Wrap" LineHeight="16" />
+              <TextBlock Classes="detail-label" Text="GITHUB TOKEN (FINE-GRAINED PAT)" TextWrapping="Wrap" Margin="0,4,0,0" />
+              <TextBox Text="{Binding GitHubToken, Mode=TwoWay}" PasswordChar="●" FontFamily="{StaticResource MonoFont}" FontSize="12" Watermark="github_pat_…" />
+              <TextBlock Classes="small" Text="Токен хранится локально в %AppData%\MinerSearch\settings.json и не попадает в репозиторий." TextWrapping="Wrap" LineHeight="16" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
       </Border>
     </Grid>
   </StackPanel>

@@ -161,7 +161,10 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Собрать итоговый набор файлов
+      - name: Собрать итоговый набор файлов, version.json и SHA-256
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
           set -euo pipefail
           ls -la dist
@@ -175,10 +178,27 @@ jobs:
               echo "${h}  MinerSearch-${arch}.exe" >> SHA256SUMS.txt
             fi
           done
-          h=$(sha256sum dist/MinerSearch.exe | awk '{print $1}')
-          echo "${h}  MinerSearch.exe" >> SHA256SUMS.txt
+          HASH_X64=$(sha256sum dist/MinerSearch.exe | awk '{print $1}')
+          echo "${HASH_X64}  MinerSearch.exe" >> SHA256SUMS.txt
+
+          SIZE=$(stat -c %s dist/MinerSearch.exe)
+          PUBLISHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          printf '%s  MinerSearch.exe\n' "${HASH_X64}" > dist/MinerSearch.exe.sha256
+          cat > dist/version.json <<EOF
+          {
+            "version": "${VERSION}",
+            "tag": "${TAG}",
+            "asset": "MinerSearch.exe",
+            "sha256": "${HASH_X64}",
+            "size": ${SIZE},
+            "published_at": "${PUBLISHED_AT}"
+          }
+          EOF
+          HASH_JSON=$(sha256sum dist/version.json | awk '{print $1}')
+          echo "${HASH_JSON}  version.json" >> SHA256SUMS.txt
           mv SHA256SUMS.txt dist/SHA256SUMS.txt
           ls -la dist
+          cat dist/version.json
 
       - name: Опубликовать release
         uses: softprops/action-gh-release@v2
@@ -195,3 +215,5 @@ jobs:
             dist/MinerSearch-win-x64.exe
             dist/MinerSearch-win-arm64.exe
             dist/SHA256SUMS.txt
+            dist/MinerSearch.exe.sha256
+            dist/version.json

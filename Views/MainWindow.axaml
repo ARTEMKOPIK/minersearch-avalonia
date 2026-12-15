@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="using:MinerSearch.Avalonia.Views"
+        xmlns:controls="using:MinerSearch.Avalonia.Controls"
         x:Class="MinerSearch.Avalonia.Views.MainWindow"
         Width="1440" Height="900" MinWidth="1040" MinHeight="700"
         Title="MinerSearch" Icon="avares://MinerSearch/MinerSearch.ico" Background="{DynamicResource BgBrush}"
@@ -15,7 +16,7 @@
       <Ellipse Canvas.Left="380" Canvas.Top="520" Width="820" Height="600" Fill="{DynamicResource BlobBlueBrush}" />
     </Canvas>
 
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
       <!-- Top navigation -->
       <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="24,10">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="18">
@@ -25,7 +26,7 @@
             </Border>
             <StackPanel VerticalAlignment="Center" Spacing="0">
               <TextBlock Text="MinerSearch" FontWeight="Bold" FontSize="15" />
-              <TextBlock Text="v1.5.0.0" Classes="small" FontSize="10.5" />
+              <TextBlock Text="{Binding VersionText}" Classes="small" FontSize="10.5" />
             </StackPanel>
           </StackPanel>
 
@@ -86,8 +87,25 @@
         </Grid>
       </Border>
 
+      <!-- Обновление доступно -->
+      <Border Grid.Row="1" IsVisible="{Binding ShowUpdateBanner}" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,1" Padding="24,8">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Ellipse Width="7" Height="7" Fill="{Binding UpdateStatusBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding UpdateBannerText}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <TextBlock Classes="small" Text="{Binding CurrentVersionText, StringFormat='Текущая версия: {0}'}" VerticalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <controls:GradientProgress Width="140" Height="6" VerticalAlignment="Center" IsVisible="{Binding IsUpdateDownloading}"
+                                       Value="{Binding UpdateProgressPercent}" FillBrush="{DynamicResource ProgressFillBrush}" TrackBrush="{DynamicResource TrackBrush}" />
+            <Button Classes="btn primary" Content="{Binding BannerButtonText}" Command="{Binding UpdateActionCommand}" IsEnabled="{Binding CanUpdateAction}" />
+            <Button Classes="link" Content="Скрыть" Command="{Binding DismissUpdateBannerCommand}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
       <!-- Pages -->
-      <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <Grid Margin="28,22,28,22">
           <views:ScanView IsVisible="{Binding IsScanPage}" />
           <views:ResultsView IsVisible="{Binding IsResultsPage}" />
@@ -98,7 +116,7 @@
         </Grid>
       </ScrollViewer>
 
-      <TextBlock Grid.Row="2" Classes="small" Text="MinerSearch v1.5.0.0 · Aurora UI · Avalonia 11" HorizontalAlignment="Right" Margin="0,0,26,10" Opacity="0.7" />
+      <TextBlock Grid.Row="3" Classes="small" Text="{Binding FooterText}" HorizontalAlignment="Right" Margin="0,0,26,10" Opacity="0.7" />
     </Grid>
 
     <!-- ===== Modals ===== -->
@@ -143,7 +161,7 @@
           </Grid>
           <ScrollViewer Grid.Row="1" Margin="18,0">
             <StackPanel Spacing="10" Margin="0,0,10,10">
-              <TextBlock TextWrapping="Wrap" LineHeight="20" FontSize="13" Text="MinerSearch v1.5.0.0 — вспомогательная программа для поиска и удаления скрытых майнеров. Программа не является полноценной заменой антивируса." />
+              <TextBlock TextWrapping="Wrap" LineHeight="20" FontSize="13" Text="{Binding EulaIntroText}" />
               <TextBlock TextWrapping="Wrap" LineHeight="20" FontSize="13" Text="Программа выполняет дополнительную проверку системы и может удалять файлы, службы, задачи планировщика и записи реестра. Используйте её на свой страх и риск." />
               <TextBlock TextWrapping="Wrap" LineHeight="20" FontSize="13" Text="Перед удалением неизвестных объектов программа запрашивает решение пользователя. Файлы помещаются в карантин и могут быть восстановлены в исходное расположение." />
               <TextBlock TextWrapping="Wrap" LineHeight="20" FontSize="13" Text="Отправка логов проверки, ID устройства и счётчиков разработчику выполняется только при включённой настройке «Отправлять статистику». Персональные данные и имена учётных записей перед отправкой удаляются." />
