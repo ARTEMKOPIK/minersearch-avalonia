@@ -94,6 +94,7 @@ public sealed class MainViewModel : ObservableObject
     public ObservableCollection<ReviewItemVm> ReviewItems { get; } = new();
     public ObservableCollection<ResultVm> Results { get; } = new();
     public ObservableCollection<QuarantineItemVm> QuarantineItems { get; } = new();
+    public ObservableCollection<UpdateNoteLine> UpdateNotes { get; } = new();
 
     public IReadOnlyList<string> BulkActionOptions => ReviewItemVm.ActionLabels;
     public bool HasLog => LogEntries.Count > 0;
@@ -1098,6 +1099,7 @@ public sealed class MainViewModel : ObservableObject
     public string UpdateProgressText { get => _updateProgressText; private set => SetProperty(ref _updateProgressText, value); }
 
     public bool HasAvailableUpdate => _availableUpdate != null;
+    public bool HasUpdateNotes => UpdateNotes.Count > 0;
     public bool IsUpdateAvailable => _availableUpdate != null;
     public bool IsUpdateActionVisible => _availableUpdate != null && !_isUpdateInstalling;
     public bool IsUpdateProgressVisible => _isUpdateDownloading || _isUpdateDownloaded || _isUpdateInstalling;
@@ -1192,7 +1194,7 @@ public sealed class MainViewModel : ObservableObject
             nameof(UpdateStatusText), nameof(UpdateStatusBrush), nameof(UpdateLastCheckedText),
             nameof(UpdateProgressPercent), nameof(UpdateProgressText), nameof(AvailableVersionText),
             nameof(UpdateBannerText), nameof(BannerButtonText), nameof(UpdateActionText), nameof(ShowUpdateBanner),
-            nameof(CanCheckUpdates), nameof(CanUpdateAction), nameof(CurrentVersionText));
+            nameof(HasUpdateNotes), nameof(CanCheckUpdates), nameof(CanUpdateAction), nameof(CurrentVersionText));
         (CheckUpdatesCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (UpdateActionCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (CancelUpdateCommand as RelayCommand)?.RaiseCanExecuteChanged();
@@ -1251,6 +1253,9 @@ public sealed class MainViewModel : ObservableObject
                 UpdateProgressText = "";
                 _updateBannerDismissed = false;
             }
+            UpdateNotes.Clear();
+            foreach (var note in UpdateNotesParser.Parse(result.Info.ReleaseNotes))
+                UpdateNotes.Add(note);
             SetUpdateStatus(_isUpdateDownloaded
                 ? $"Обновление v{result.Info.Version} скачано, SHA-256 проверен"
                 : result.StatusMessage, "warn");
@@ -1263,6 +1268,7 @@ public sealed class MainViewModel : ObservableObject
             _downloadedUpdatePath = "";
             UpdateProgressPercent = 0;
             UpdateProgressText = "";
+            UpdateNotes.Clear();
             SetUpdateStatus(result.StatusMessage, "ok");
             if (manual) ShowToast(result.StatusMessage);
         }

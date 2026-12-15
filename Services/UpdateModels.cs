@@ -11,6 +11,7 @@ public sealed class UpdateInfo
     public long Size { get; set; }
     public string ReleaseNotes { get; set; } = "";
     public string HtmlUrl { get; set; } = "";
+    public string Notes { get; set; } = "";
     public DateTimeOffset? PublishedAt { get; set; }
 }
 
@@ -48,6 +49,7 @@ public sealed class UpdateManifest
     public string Sha256 { get; set; } = "";
     public long Size { get; set; }
     public string PublishedAt { get; set; } = "";
+    public string Notes { get; set; } = "";
 }
 
 public sealed class UpdateInstallResult

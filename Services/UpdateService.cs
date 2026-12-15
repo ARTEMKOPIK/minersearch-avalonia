@@ -144,6 +144,11 @@ public sealed class UpdateService
             long size = manifest != null && manifest.Size > 0 && string.Equals(manifest.Asset, selected.Name, StringComparison.OrdinalIgnoreCase)
                 ? manifest.Size
                 : selected.Size;
+
+            // «Что нового»: notes из version.json, иначе body из GitHub release API.
+            string notes = manifest != null ? manifest.Notes : "";
+            if (string.IsNullOrWhiteSpace(notes)) notes = body ?? "";
+
             var info = new UpdateInfo
             {
                 Version = releaseVersion,
@@ -153,7 +158,8 @@ public sealed class UpdateService
                 BrowserDownloadUrl = selected.BrowserUrl,
                 Sha256 = sha,
                 Size = size,
-                ReleaseNotes = body ?? "",
+                ReleaseNotes = notes,
+                Notes = notes,
                 HtmlUrl = htmlUrl ?? "",
                 PublishedAt = publishedAt,
             };
@@ -267,10 +273,12 @@ public sealed class UpdateService
 
     private async Task<HttpResponseMessage> SendAssetRequestAsync(UpdateInfo info, string? token, HttpCompletionOption option, CancellationToken ct)
     {
+        // Для публичного репозитория сначала используем browser_download_url (не расходует лимит API),
+        // резерв — asset.url из GitHub API (Accept: application/octet-stream).
         var urls = new List<(string Url, bool Api)>();
-        if (!string.IsNullOrWhiteSpace(info.AssetApiUrl)) urls.Add((info.AssetApiUrl, true));
-        if (!string.IsNullOrWhiteSpace(info.BrowserDownloadUrl) && !string.Equals(info.AssetApiUrl, info.BrowserDownloadUrl, StringComparison.OrdinalIgnoreCase))
-            urls.Add((info.BrowserDownloadUrl, false));
+        if (!string.IsNullOrWhiteSpace(info.BrowserDownloadUrl)) urls.Add((info.BrowserDownloadUrl, false));
+        if (!string.IsNullOrWhiteSpace(info.AssetApiUrl) && !string.Equals(info.AssetApiUrl, info.BrowserDownloadUrl, StringComparison.OrdinalIgnoreCase))
+            urls.Add((info.AssetApiUrl, true));
         if (urls.Count == 0) throw new HttpRequestException("Не указан URL ассета обновления");
 
         HttpResponseMessage? last = null;
@@ -289,9 +297,9 @@ public sealed class UpdateService
     private async Task<string?> DownloadAssetTextAsync(AssetInfo asset, string? token, int maxBytes, CancellationToken ct)
     {
         var urls = new List<(string Url, bool Api)>();
-        if (!string.IsNullOrWhiteSpace(asset.ApiUrl)) urls.Add((asset.ApiUrl, true));
-        if (!string.IsNullOrWhiteSpace(asset.BrowserUrl) && !string.Equals(asset.ApiUrl, asset.BrowserUrl, StringComparison.OrdinalIgnoreCase))
-            urls.Add((asset.BrowserUrl, false));
+        if (!string.IsNullOrWhiteSpace(asset.BrowserUrl)) urls.Add((asset.BrowserUrl, false));
+        if (!string.IsNullOrWhiteSpace(asset.ApiUrl) && !string.Equals(asset.ApiUrl, asset.BrowserUrl, StringComparison.OrdinalIgnoreCase))
+            urls.Add((asset.ApiUrl, true));
         foreach (var (url, isApi) in urls)
         {
             try
@@ -344,22 +352,25 @@ public sealed class UpdateService
     {
         bool hasToken = !string.IsNullOrWhiteSpace(token);
         int code = (int)response.StatusCode;
+        const string rateLimitMessage = "Лимит запросов GitHub, повторите позже или укажите токен в настройках";
         if (response.StatusCode == HttpStatusCode.Unauthorized)
-            return "Токен GitHub отклонён (401 Unauthorized) — проверьте токен в настройках";
+            return "Токен GitHub отклонён (401 Unauthorized) — проверьте токен в настройках или очистите его";
         if (response.StatusCode == HttpStatusCode.Forbidden)
         {
-            bool rateLimited = response.Headers.TryGetValues("X-RateLimit-Remaining", out var values) &&
-                               string.Equals(values.FirstOrDefault(), "0", StringComparison.Ordinal);
-            return rateLimited
-                ? "Превышен лимит запросов к GitHub API — повторите позже"
-                : "Доступ к релизу запрещён (403 Forbidden) — проверьте права токена (Contents: Read)";
+            bool rateLimited = (response.Headers.TryGetValues("X-RateLimit-Remaining", out var values) &&
+                                string.Equals(values.FirstOrDefault(), "0", StringComparison.Ordinal)) ||
+                               response.Headers.Contains("Retry-After");
+            if (rateLimited) return rateLimitMessage;
+            return hasToken
+                ? "Доступ к GitHub API ограничен (403 Forbidden). Если это лимит запросов — повторите позже или проверьте токен"
+                : "Доступ к GitHub API ограничен (403 Forbidden): возможно, превышен лимит запросов — повторите позже или укажите токен в настройках";
         }
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            return rateLimitMessage;
         if (response.StatusCode == HttpStatusCode.NotFound)
             return hasToken
-                ? "Релиз не найден (404) — проверьте, что токен имеет доступ к приватному репозиторию"
-                : "Репозиторий приватный или релиз не найден (404). Укажите GitHub token в настройках";
-        if (response.StatusCode == HttpStatusCode.TooManyRequests)
-            return "Превышен лимит запросов к GitHub API — повторите позже";
+                ? "Релиз не найден (404) — проверьте, что релиз опубликован и токен имеет доступ к репозиторию"
+                : "Релиз не найден (404) — возможно, релизы ещё не опубликованы в репозитории";
         return $"GitHub вернул ошибку {code} ({response.ReasonPhrase})";
     }
 

@@ -52,6 +52,7 @@ public static class UpdateManifestParser
                 Asset = GetString(root, "asset"),
                 Sha256 = NormalizeSha256(GetString(root, "sha256")) ?? "",
                 PublishedAt = GetString(root, "published_at"),
+                Notes = GetString(root, "notes"),
             };
             if (root.TryGetProperty("size", out var sizeEl))
             {

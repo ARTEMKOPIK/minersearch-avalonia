@@ -56,11 +56,12 @@ jobs:
           PATCH="${PARTS[2]}"
           VERSION="${MAJOR}.${MINOR}.${PATCH}"
 
-          # Если такой тег уже есть — инкрементируем patch: 1.5.0 → 1.5.1 → ...
-          if git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null 2>&1; then
+          # Если такой тег уже есть — инкрементируем patch, пока не найдём свободный:
+          # 1.5.0 → 1.5.1 → 1.5.2 → ...
+          while git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null 2>&1; do
             PATCH=$((PATCH + 1))
             VERSION="${MAJOR}.${MINOR}.${PATCH}"
-          fi
+          done
           TAG="v${VERSION}"
 
           echo "VERSION=${VERSION}" >> "$GITHUB_OUTPUT"
@@ -184,16 +185,41 @@ jobs:
           SIZE=$(stat -c %s dist/MinerSearch.exe)
           PUBLISHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           printf '%s  MinerSearch.exe\n' "${HASH_X64}" > dist/MinerSearch.exe.sha256
-          cat > dist/version.json <<EOF
-          {
-            "version": "${VERSION}",
-            "tag": "${TAG}",
-            "asset": "MinerSearch.exe",
-            "sha256": "${HASH_X64}",
-            "size": ${SIZE},
-            "published_at": "${PUBLISHED_AT}"
+
+          # «Что нового»: секция ## [VERSION] из CHANGELOG.md (до следующего ## [).
+          # Если секции нет — notes будет пустой строкой.
+          export VERSION TAG HASH_X64 SIZE PUBLISHED_AT
+          python3 - <<'PY'
+          import json, os, re
+
+          version = os.environ["VERSION"]
+          notes = ""
+          try:
+              with open("CHANGELOG.md", encoding="utf-8") as f:
+                  changelog = f.read()
+              m = re.search(
+                  r"^## \[" + re.escape(version) + r"\][^\n]*\n(.*?)(?=^## \[|\Z)",
+                  changelog,
+                  re.M | re.S,
+              )
+              if m:
+                  notes = m.group(1).strip()
+          except OSError:
+              notes = ""
+
+          data = {
+              "version": version,
+              "tag": os.environ["TAG"],
+              "asset": "MinerSearch.exe",
+              "sha256": os.environ["HASH_X64"],
+              "size": int(os.environ["SIZE"]),
+              "published_at": os.environ["PUBLISHED_AT"],
+              "notes": notes,
           }
-          EOF
+          with open("dist/version.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+          PY
+
           HASH_JSON=$(sha256sum dist/version.json | awk '{print $1}')
           echo "${HASH_JSON}  version.json" >> SHA256SUMS.txt
           mv SHA256SUMS.txt dist/SHA256SUMS.txt

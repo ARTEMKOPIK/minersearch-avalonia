@@ -44,10 +44,12 @@ public class UpdateManifestParserTests
     [Fact]
     public void ParsesVersionJson()
     {
-        string json = """{"version":"1.5.2","tag":"v1.5.2","asset":"MinerSearch.exe","sha256":"ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789","size":12345,"published_at":"2026-01-02T03:04:05Z"}""";
+        string json = """{"version":"1.5.2","tag":"v1.5.2","asset":"MinerSearch.exe","sha256":"ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789","size":12345,"published_at":"2026-01-02T03:04:05Z","notes":"- Первое изменение\n- Второе изменение"}""";
         var m = UpdateManifestParser.ParseVersionJson(json);
         Assert.NotNull(m);
         Assert.Equal("1.5.2", m!.Version);
+        Assert.Contains("Первое изменение", m.Notes);
+        Assert.Contains("Второе изменение", m.Notes);
         Assert.Equal("v1.5.2", m.Tag);
         Assert.Equal("MinerSearch.exe", m.Asset);
         Assert.Equal("abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789", m.Sha256);
@@ -81,6 +83,28 @@ public class UpdateManifestParserTests
         Assert.Null(UpdateManifestParser.ParseSha256Sums(text, "missing.exe"));
         static string s2(string c, int n) => string.Concat(Enumerable.Repeat(c, n));
     }
+
+    [Fact]
+    public void NotesParserBuildsBulletList()
+    {
+        string notes = "### Что нового\n- Первое изменение\n* Второе изменение\n\nОбычная строка\n```\n- код не показывать\n```\n**Жирный** текст";
+        var lines = UpdateNotesParser.Parse(notes);
+        Assert.Equal(4, lines.Count);
+        Assert.True(lines[0].IsBullet);
+        Assert.Equal("- Первое изменение", lines[0].DisplayText.Replace("•", "-"));
+        Assert.True(lines[1].IsBullet);
+        Assert.Equal("• Второе изменение", lines[1].DisplayText);
+        Assert.False(lines[2].IsBullet);
+        Assert.Equal("Обычная строка", lines[2].Text);
+        Assert.False(lines[3].IsBullet);
+        Assert.Equal("Жирный текст", lines[3].Text);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   \n  ")]
+    public void NotesParserReturnsEmptyForBlank(string? notes) => Assert.Empty(UpdateNotesParser.Parse(notes));
 
     [Fact]
     public void NormalizesShaAndTag()
@@ -135,7 +159,7 @@ public class UpdateServiceTests
         {
             string url = req.RequestUri!.ToString();
             if (url.EndsWith("/releases/latest")) return Json(releaseJson);
-            if (url.EndsWith("/assets/v")) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($$"""{"version":"1.5.2","tag":"v1.5.2","asset":"MinerSearch.exe","sha256":"{{sha}}","size":555}""") };
+            if (url.EndsWith("/assets/v")) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($$"""{"version":"1.5.2","tag":"v1.5.2","asset":"MinerSearch.exe","sha256":"{{sha}}","size":555,"notes":"- Что нового из version.json"}""") };
             if (url.EndsWith("/assets/s")) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"{sha}  MinerSearch.exe\n") };
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -148,6 +172,8 @@ public class UpdateServiceTests
         Assert.Equal("MinerSearch.exe", result.Info.AssetName);
         Assert.Equal(sha, result.Info.Sha256);
         Assert.Equal("https://api.github.com/assets/e", result.Info.AssetApiUrl);
+        Assert.Contains("Что нового из version.json", result.Info.Notes);
+        Assert.Equal(result.Info.Notes, result.Info.ReleaseNotes);
         Assert.Equal("tok_123", handler.AuthHeaders[0]?.Parameter);
         Assert.Equal("Bearer", handler.AuthHeaders[0]?.Scheme);
     }
@@ -158,7 +184,7 @@ public class UpdateServiceTests
         string sha = new string('b', 64);
         string releaseJson = $$"""
         {
-          "tag_name": "v1.5.3", "draft": false, "prerelease": false, "body": "",
+          "tag_name": "v1.5.3", "draft": false, "prerelease": false, "body": "## Что нового\n- Из body релиза",
           "assets": [
             {"name":"SHA256SUMS.txt","url":"https://api.github.com/assets/s","size":80},
             {"name":"MinerSearch-win-x64.exe","url":"https://api.github.com/assets/e","size":42,"digest":"sha256:{{sha}}"}
@@ -179,6 +205,7 @@ public class UpdateServiceTests
         Assert.Equal("1.5.3", result.Info!.Version);
         Assert.Equal(sha, result.Info.Sha256);
         Assert.Equal("MinerSearch-win-x64.exe", result.Info.AssetName);
+        Assert.Contains("Из body релиза", result.Info.Notes);
         Assert.Null(handler.AuthHeaders[0]);
     }
 
@@ -203,13 +230,71 @@ public class UpdateServiceTests
     }
 
     [Fact]
-    public async Task PrivateRepoWithoutTokenGivesReadableMessage()
+    public async Task AnonymousRequestDoesNotSendAuthorizationAndHandles404()
     {
         var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
         var service = new UpdateService(new HttpClient(handler));
         var result = await service.CheckForUpdatesAsync("1.5.0", null);
         Assert.False(result.Success);
-        Assert.Contains("token", result.StatusMessage.ToLowerInvariant());
+        Assert.Contains("404", result.StatusMessage);
+        Assert.DoesNotContain("приватн", result.StatusMessage.ToLowerInvariant());
+        Assert.All(handler.AuthHeaders, h => Assert.Null(h));
+    }
+
+    [Fact]
+    public async Task AnonymousUpdateCheckAndAssetFetchHaveNoAuthHeader()
+    {
+        string sha = new string('c', 64);
+        string releaseJson = $$"""
+        {
+          "tag_name": "v1.5.2", "draft": false, "prerelease": false, "body": "",
+          "assets": [
+            {"name":"version.json","url":"https://api.github.com/assets/v","size":100},
+            {"name":"SHA256SUMS.txt","url":"https://api.github.com/assets/s","size":80},
+            {"name":"MinerSearch.exe","url":"https://api.github.com/assets/e","size":42}
+          ]
+        }
+        """;
+        var handler = new FakeHandler(req =>
+        {
+            string url = req.RequestUri!.ToString();
+            if (url.EndsWith("/releases/latest")) return Json(releaseJson);
+            if (url.EndsWith("/assets/v")) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($$"""{"version":"1.5.2","tag":"v1.5.2","asset":"MinerSearch.exe","sha256":"{{sha}}","size":42}""") };
+            if (url.EndsWith("/assets/s")) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"{sha}  MinerSearch.exe\n") };
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+        var service = new UpdateService(new HttpClient(handler));
+        var result = await service.CheckForUpdatesAsync("1.5.0", "");
+        Assert.True(result.Success, result.StatusMessage);
+        Assert.NotNull(result.Info);
+        Assert.NotEmpty(handler.AuthHeaders);
+        Assert.All(handler.AuthHeaders, h => Assert.Null(h));
+    }
+
+    [Fact]
+    public async Task RateLimit403GivesReadableMessageWithTokenHint()
+    {
+        var handler = new FakeHandler(_ =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.Forbidden);
+            response.Headers.TryAddWithoutValidation("X-RateLimit-Remaining", "0");
+            return response;
+        });
+        var service = new UpdateService(new HttpClient(handler));
+        var result = await service.CheckForUpdatesAsync("1.5.0", null);
+        Assert.False(result.Success);
+        Assert.Contains("Лимит запросов GitHub", result.StatusMessage);
+        Assert.Contains("токен", result.StatusMessage.ToLowerInvariant());
+    }
+
+    [Fact]
+    public async Task RateLimit429GivesReadableMessage()
+    {
+        var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+        var service = new UpdateService(new HttpClient(handler));
+        var result = await service.CheckForUpdatesAsync("1.5.0", null);
+        Assert.False(result.Success);
+        Assert.Contains("Лимит запросов GitHub", result.StatusMessage);
     }
 
     [Fact]
